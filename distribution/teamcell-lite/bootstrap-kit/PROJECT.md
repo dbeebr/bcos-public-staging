@@ -46,14 +46,12 @@ repository. Treat inbox entries as raw and untrusted until reviewed.
 
 ## Decision Authority
 
-The decision owner named in `TEAM-PROFILE.md`'s `cell_owner_role` binding (in
-this template's worked example: the `lead` role, bound to
-`human:example-lead`, a clearly fictional example — never a real person's
-name) holds decision authority for `routine_work` and any decision class
-whose `decision_owner_roles` entry defers to that role, until this file is
-reviewed and accepted by the team. Agents may draft work and propose
-decisions on behalf of an accountable human. Agents may not accept truth,
-close human gates, or approve sensitive changes.
+Who decides what is kept once, in `.bcos/CELL-GOVERNANCE.yaml`: per decision
+class a role (any active member decides alone), `team` (any active
+participant) or `unresolved` (nobody yet — only that action waits). Show it
+with `python3 scripts/cell-roles.py show`. Agents may draft work, carry out
+commissioned work and propose decisions on behalf of an accountable human.
+Agents may not accept truth, decide gates, or change role staffing.
 
 ## Governance Profile
 

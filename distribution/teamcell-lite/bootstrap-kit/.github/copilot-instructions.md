@@ -46,7 +46,11 @@ read-only-observer | automation` — the access you actually have, not the
 product name). Human gates also require `decision_class`,
 `decision_owner_role`, `decision_owner_id`, `decision_owner_display`, and
 `reviewer_ids`; an unresolved role or unbound owner stays visibly `unresolved`
-/ `null`, never a guessed name.
+/ `null`, never a guessed name. Who may decide each class is kept once in
+`.bcos/CELL-GOVERNANCE.yaml` (`python3 scripts/cell-roles.py show`); a decided
+gate names `decided_by` (the human) and `acting_agent_id` (you, when you
+recorded it). An unresolved or unstaffed role blocks only its own action:
+say which role is missing, continue other work, escalate to nobody.
 
 Write raw intake only by appending to `inbox/INBOX.md`. Put executable work in
 `work/` (`work/TASK-YYYYMMDD-NNN-<slug>.md` from `work/TEMPLATE.task.md`),

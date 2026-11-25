@@ -301,6 +301,23 @@ if [ -n "$cell_owner_role_value" ] && [ -f "$governance_file" ]; then
     in_role && $0 !~ /^    / && $0 != "" { in_role = 0 }
   ' "$governance_file")
 fi
+governance_schema_value=$(field_value "$governance_file" schema_version)
+team_roles_line=""
+if [ "$governance_schema_value" = "0.2" ]; then
+  # Team roles (schema 0.2): no single owner is assumed. Show the default
+  # role's active members (if a default role exists) and where the role
+  # table lives; scripts/cell-roles.py resolves all ten classes.
+  if [ -n "$cell_owner_role_value" ] && [ "$cell_owner_role_value" != "null" ] && command -v python3 >/dev/null 2>&1; then
+    owner_display_value=$(PYTHONDONTWRITEBYTECODE=1 python3 scripts/cell-roles.py --root "$ROOT" show --json 2>/dev/null |
+      python3 -c 'import json,sys
+d=json.load(sys.stdin); r=d.get("cell_owner_role")
+print(", ".join(m["display_name"] or m["human_id"] for m in d["roles"].get(r, []) if m["active"]))' 2>/dev/null || true)
+  else
+    cell_owner_role_value="none — team Cell"
+    owner_display_value=""
+  fi
+  team_roles_line="who decides each class: .bcos/CELL-GOVERNANCE.yaml (python3 scripts/cell-roles.py show)"
+fi
 cell_name_value=$(field_value PROJECT.md title)
 [ -n "$cell_name_value" ] || cell_name_value=$(basename "$ROOT")
 
@@ -336,7 +353,7 @@ start_here_out=playbooks/onboarding/START-HERE.html
   fi
   printf '<dl>\n'
   printf '<dt>Stage</dt><dd>%s</dd>\n' "${project_stage:-unknown}"
-  printf '<dt>Governance</dt><dd>%s (decision owner role: %s%s)</dd>\n' "${governance_profile_value:-unresolved}" "${cell_owner_role_value:-unresolved}" "${owner_display_value:+ — $owner_display_value}"
+  printf '<dt>Governance</dt><dd>%s (default decision role: %s%s)%s</dd>\n' "${governance_profile_value:-unresolved}" "${cell_owner_role_value:-unresolved}" "${owner_display_value:+ — $owner_display_value}" "${team_roles_line:+; $team_roles_line}"
   if [ -n "$active_work" ]; then
     printf '<dt>Active work</dt><dd>%s%s</dd>\n' "$active_work" "${active_title:+ — $active_title}"
   else

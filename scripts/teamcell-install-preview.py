@@ -580,35 +580,107 @@ def parse_bind_role_flags(values: List[str]) -> Dict[str, Dict[str, Optional[str
     return out
 
 
+GATED_BY_PROFILE = {
+    # Transcription of the gate matrix (docs/teamcell-gate-matrix.md), used
+    # only to show the resolution in the preview.
+    "quick_build": {"budget_change", "legal_privacy", "people_impacting", "irreversible_action",
+                    "security_change", "external_visibility"},
+    "operating_team": {"material_scope_change", "priority_change", "budget_change", "customer_promise",
+                       "legal_privacy", "people_impacting", "irreversible_action"},
+    "compliance_safety": set(DECISION_CLASSES),
+}
+ROLE_SLUG_RE = re.compile(r"^[a-z][a-z0-9_]*$")
+RESERVED_ROLE_VALUES = ("team", "unresolved")
+
+
+def _split_member(item: str, flag: str) -> Tuple[str, Optional[str]]:
+    """HUMAN_ID[:DISPLAY_NAME]; HUMAN_ID is itself human:<id> (one colon)."""
+    rest = item.strip()
+    if rest.count(":") >= 2:
+        human_id, display_name = rest.rsplit(":", 1)
+    else:
+        human_id, display_name = rest, None
+    human_id = human_id.strip()
+    if not re.match(r"^human:[a-z0-9][a-z0-9._-]*$", human_id):
+        raise InstallRefused(f"{flag} expects human:<id>[:Display Name], got: {item!r}")
+    return human_id, (display_name.strip() if display_name else None)
+
+
+def founding_human(args: argparse.Namespace) -> Optional[str]:
+    """The human who founds the role table at install time: the confirming
+    human, else the human who selected the profile. Never an agent."""
+    for candidate in (getattr(args, "confirmed_by", None), getattr(args, "governance_selected_by", None)):
+        if candidate and str(candidate).startswith("human:"):
+            return str(candidate)
+    return None
+
+
 def build_governance_block(args: argparse.Namespace) -> Dict[str, Any]:
+    """Schema 0.2 team roles (kernel/schemas/teamcell-cell-ownership.schema.md).
+
+    Inputs: --owner-role CLASS=ROLE|team, --role-member ROLE=HUMAN[:NAME]
+    (repeatable, several per role), the earlier --bind-role ROLE=HUMAN[:NAME]
+    (one more member), --cell-owner-role (optional default role),
+    --four-eyes CLASS, --delivery-target ID|RELEASE_PATH|AUDIENCE and
+    --participant HUMAN[:NAME] (on the Cell without a role). Nothing is
+    defaulted: a class without --owner-role stays unresolved, a role without a
+    member stays empty."""
     owner_roles = parse_owner_role_flags(args.owner_role)
-    bindings_in = parse_bind_role_flags(args.bind_role)
+    for cls, role in owner_roles.items():
+        if role != "team" and (not ROLE_SLUG_RE.match(role) or role in RESERVED_ROLE_VALUES):
+            raise InstallRefused(f"--owner-role {cls}={role!r}: a role is a snake_case slug, or the literal team")
+    founder = founding_human(args)
+    when = today()
+
+    members_in: Dict[str, List[Tuple[str, Optional[str]]]] = {}
+    for item in list(args.role_member) + list(args.bind_role):
+        if "=" not in item:
+            raise InstallRefused(f"--role-member/--bind-role expects ROLE=HUMAN_ID[:DISPLAY_NAME], got: {item!r}")
+        role, rest = item.split("=", 1)
+        role = role.strip()
+        if not ROLE_SLUG_RE.match(role) or role in RESERVED_ROLE_VALUES:
+            raise InstallRefused(f"role name {role!r} is not a snake_case slug or is reserved (team, unresolved)")
+        human_id, display = _split_member(rest, "--role-member")
+        if any(h == human_id for h, _ in members_in.get(role, [])):
+            continue
+        members_in.setdefault(role, []).append((human_id, display))
 
     cell_owner_role = args.cell_owner_role
+    if cell_owner_role and (not ROLE_SLUG_RE.match(cell_owner_role) or cell_owner_role in RESERVED_ROLE_VALUES):
+        raise InstallRefused(f"--cell-owner-role {cell_owner_role!r} is not a role slug")
     decision_owner_roles = {cls: owner_roles.get(cls, "unresolved") for cls in DECISION_CLASSES}
 
-    referenced_roles = set()
+    referenced = set(members_in)
     if cell_owner_role:
-        referenced_roles.add(cell_owner_role)
-    referenced_roles.update(v for v in decision_owner_roles.values() if v != "unresolved")
+        referenced.add(cell_owner_role)
+    referenced.update(v for v in decision_owner_roles.values() if v not in RESERVED_ROLE_VALUES)
+    roles: Dict[str, Any] = {}
+    for role in sorted(referenced):
+        roles[role] = {"members": [
+            {"human_id": human_id, "display_name": display or human_id, "since": when, "until": None,
+             "assigned_by": founder, "assigned_via": "installation"}
+            for human_id, display in members_in.get(role, [])
+        ]}
 
-    role_bindings: Dict[str, Any] = {}
-    for role in sorted(referenced_roles):
-        binding = bindings_in.get(role, {"human_id": None, "display_name": None})
-        role_bindings[role] = {
-            "human_id": binding.get("human_id"),
-            "display_name": binding.get("display_name"),
-            "bound_at": args.governance_selected_by and binding.get("human_id") and today() or None,
-            "bound_by": args.governance_selected_by if binding.get("human_id") else None,
-        }
-    for role, binding in bindings_in.items():
-        if role not in role_bindings:
-            role_bindings[role] = {
-                "human_id": binding.get("human_id"),
-                "display_name": binding.get("display_name"),
-                "bound_at": today() if binding.get("human_id") else None,
-                "bound_by": args.governance_selected_by if binding.get("human_id") else None,
-            }
+    four_eyes: List[str] = []
+    for cls in args.four_eyes:
+        if cls not in DECISION_CLASSES:
+            raise InstallRefused(f"--four-eyes names an unknown decision class: {cls!r}")
+        if cls not in four_eyes:
+            four_eyes.append(cls)
+
+    targets: List[Dict[str, Any]] = []
+    for item in args.delivery_target:
+        parts = [part.strip() for part in item.split("|")]
+        if len(parts) != 3 or not all(parts) or not ROLE_SLUG_RE.match(parts[0].replace("-", "_")):
+            raise InstallRefused(f"--delivery-target expects ID|RELEASE_PATH|AUDIENCE, got: {item!r}")
+        targets.append({"id": parts[0], "release_path": parts[1], "audience": parts[2],
+                        "approved_by": founder, "approved_via": "installation", "approved_at": when})
+
+    participants: List[Tuple[str, Optional[str]]] = []
+    for item in args.participant:
+        human_id, display = _split_member(item, "--participant")
+        participants.append((human_id, display))
 
     governance_profile = args.governance_profile
     legacy_unresolved = governance_profile is None
@@ -619,16 +691,49 @@ def build_governance_block(args: argparse.Namespace) -> Dict[str, Any]:
             "Repair: pass --governance-selected-by human:<id> or agent:<id> naming who "
             "explicitly selected this profile for this install."
         )
+    if args.confirm and founder is None and (any(members_in.values()) or targets):
+        raise InstallRefused(
+            "Role members and delivery targets are founded by a human: pass --confirmed-by human:<id> "
+            "(or --governance-selected-by human:<id>). An agent never assigns a role. Nothing was written."
+        )
 
     return {
+        "schema_version": "0.2",
         "governance_profile": governance_profile,
         "legacy_unresolved": legacy_unresolved,
         "cell_owner_role": cell_owner_role,
         "decision_owner_roles": decision_owner_roles,
-        "role_bindings": role_bindings,
-        "selected_at": today() if governance_profile else None,
+        "roles": roles,
+        "four_eyes_classes": four_eyes,
+        "delivery_targets": targets,
+        "selected_at": when if governance_profile else None,
         "selected_by": args.governance_selected_by if governance_profile else None,
+        "profile_recommendation": None,
+        "upgraded_from": None,
+        # install input only (not written to .bcos/CELL-GOVERNANCE.yaml):
+        "_participants": participants,
     }
+
+
+def governance_file_payload(governance: Dict[str, Any]) -> Dict[str, Any]:
+    return {k: v for k, v in governance.items() if not k.startswith("_")}
+
+
+def load_kit_roles(kit_root: Path) -> Any:
+    """The kit's own scripts/cell-roles.py renders .bcos/CELL-GOVERNANCE.yaml,
+    so the installer writes exactly the format the Cell's validator reads."""
+    path = kit_root / "scripts" / "cell-roles.py"
+    if not path.is_file():
+        raise InstallRefused(
+            f"This kit ships no scripts/cell-roles.py ({path}); it predates team roles (schema 0.2). "
+            "Use a distribution built from a kit that carries it. Nothing was written."
+        )
+    spec = importlib.util.spec_from_file_location("teamcell_kit_cell_roles", path)
+    module = importlib.util.module_from_spec(spec)
+    sys.modules["teamcell_kit_cell_roles"] = module
+    assert spec.loader is not None
+    spec.loader.exec_module(module)
+    return module
 
 
 def today() -> str:
@@ -754,14 +859,14 @@ def resolve_instruction_surfaces(values: Sequence[str]) -> List[str]:
 def unbound_roles(governance: Dict[str, Any]) -> List[str]:
     """Roles the ownership block names but no human is bound to. Read from the
     confirmed governance input; never guessed, never bound here."""
-    bindings = governance.get("role_bindings") or {}
+    roles = governance.get("roles") or {}
     referenced: List[str] = []
     if governance.get("cell_owner_role"):
         referenced.append(governance["cell_owner_role"])
     for role in (governance.get("decision_owner_roles") or {}).values():
-        if role and role != "unresolved" and role not in referenced:
+        if role and role not in ("unresolved", "team") and role not in referenced:
             referenced.append(role)
-    return [role for role in referenced if not (bindings.get(role) or {}).get("human_id")]
+    return [role for role in referenced if not ((roles.get(role) or {}).get("members"))]
 
 
 def plan_personalization(ctx: "PreviewContext", kit_root: Path, plus_selected: bool) -> Dict[str, Any]:
@@ -796,7 +901,7 @@ def plan_personalization(ctx: "PreviewContext", kit_root: Path, plus_selected: b
     outputs += [f"instructions/APP-INSTRUCTIONS-{surface}.md" for surface in surfaces]
     outputs += [PERSONALIZATION_MANIFEST_RELATIVE, PERSONALIZATION_RECORD_RELATIVE]
     filled_in_place = ["README.md (link to the ready instructions)"]
-    open_items = [f"role '{role}' is named but has no human bound (left unbound)" for role in unbound_roles(ctx.governance)]
+    open_items = [f"role '{role}' is named but has no member (left empty)" for role in unbound_roles(ctx.governance)]
     if plus_selected:
         filled_in_place.append("ONBOARDING.md (Cell name, Cell Update link, frontmatter; link to the ready instructions)")
         if not args.cell_purpose:
@@ -1088,18 +1193,48 @@ def render_governance_lines(governance: Dict[str, Any]) -> List[str]:
     else:
         lines.append(f"  governance_profile: {profile} (selected_by: {governance['selected_by']}, "
                       f"selected_at: {governance['selected_at']})")
-    owner_role = governance["cell_owner_role"] or "null (unresolved)"
+    lines.append("  team roles: schema 0.2, kept once in .bcos/CELL-GOVERNANCE.yaml")
+    owner_role = governance["cell_owner_role"] or "null (no global owner; each class names its decider)"
     lines.append(f"  cell_owner_role: {owner_role}")
-    lines.append("  decision_owner_roles:")
+    roles = governance.get("roles") or {}
+    founder = None
+    lines.append("  decision classes (gate under the profile / who may decide):")
     for cls in DECISION_CLASSES:
-        lines.append(f"    {cls}: {governance['decision_owner_roles'][cls]}")
-    if governance["role_bindings"]:
-        lines.append("  role_bindings:")
-        for role, binding in governance["role_bindings"].items():
-            human = binding["human_id"] or "null (role named, unbound)"
-            lines.append(f"    {role}: human_id={human} display_name={binding['display_name']}")
+        owner = governance["decision_owner_roles"][cls]
+        gate = "?" if profile not in GATED_BY_PROFILE else ("gate" if cls in GATED_BY_PROFILE[profile] else "no gate")
+        if owner == "unresolved":
+            who = "nobody yet — unresolved (only this action waits)"
+        elif owner == "team":
+            who = "whole team (every active participant)"
+        else:
+            humans = [m["human_id"] for m in (roles.get(owner) or {}).get("members") or []]
+            who = f"role {owner}: " + (", ".join(humans) if humans else "no member yet (only this action waits)")
+        if cls in (governance.get("four_eyes_classes") or []):
+            who += " — four eyes"
+        lines.append(f"    {cls}: {gate}; {who}")
+    if roles:
+        lines.append("  roles:")
+        for role, entry in roles.items():
+            members = entry.get("members") or []
+            if members:
+                for m in members:
+                    founder = m.get("assigned_by")
+                lines.append(f"    {role}: " + ", ".join(f"{m['human_id']} ({m['display_name']})" for m in members))
+            else:
+                lines.append(f"    {role}: no member (named, unstaffed)")
     else:
-        lines.append("  role_bindings: {} (no roles referenced)")
+        lines.append("  roles: {} (no role named)")
+    if governance.get("delivery_targets"):
+        lines.append("  approved delivery targets:")
+        for target in governance["delivery_targets"]:
+            founder = target.get("approved_by")
+            lines.append(f"    {target['id']}: {target['release_path']} -> {target['audience']}")
+    if founder is not None or any((roles.get(r) or {}).get("members") for r in roles):
+        lines.append(f"  founded by: {founder or 'the human passed as --confirmed-by (required with --confirm)'} "
+                     "(assigned_via: installation)")
+    extra = governance.get("_participants") or []
+    if extra:
+        lines.append("  participants without a role: " + ", ".join(h for h, _ in extra))
     return lines
 
 
@@ -1213,7 +1348,7 @@ def render_preview_json(ctx: PreviewContext) -> Dict[str, Any]:
             "repository": ctx.args.target_repo,
             "path": str(ctx.target),
         },
-        "governance": ctx.governance,
+        "governance": governance_file_payload(ctx.governance),
         "installed_packages": ctx.installed_packages,
         "personalization": ctx.personalization,
         "files": {
@@ -1266,41 +1401,42 @@ class MutationResult:
     personalization: Optional[Dict[str, Any]] = None
 
 
-def write_governance_file_if_absent(target: Path, governance: Dict[str, Any]) -> Optional[str]:
+def write_governance_file_if_absent(target: Path, governance: Dict[str, Any], kit_root: Path) -> Optional[str]:
     gov_path = target / ".bcos" / "CELL-GOVERNANCE.yaml"
     if gov_path.exists():
         return None
     gov_path.parent.mkdir(parents=True, exist_ok=True)
-    payload = dict(governance)
-    payload_with_version = {"schema_version": "0.1", **payload}
-    write_yaml(gov_path, payload_with_version)
+    roles_module = load_kit_roles(kit_root)
+    gov_path.write_text(roles_module.dump_governance(governance_file_payload(governance)), encoding="utf-8")
     return ".bcos/CELL-GOVERNANCE.yaml"
 
 
 def sync_team_profile(
     target: Path, governance: Dict[str, Any], confirmed_by: Optional[str] = None
 ) -> Optional[str]:
-    """Defect #2 (TASK-20260714-030): synchronize the CLI-supplied ownership/
-    governance configuration into TEAM-PROFILE.md so it never disagrees with
-    the just-written `.bcos/CELL-GOVERNANCE.yaml` -- both are the same
-    authoritative `governance` input model, per kernel/schemas/
-    teamcell-cell-ownership.schema.md's "Where this model lives".
+    """Write the install's people into TEAM-PROFILE.md in the schema 0.2 shape
+    (kernel/schemas/teamcell-cell-ownership.schema.md, "One leading place"):
+    participants[] = every role member and --participant, in input order;
+    `ownership_source: .bcos/CELL-GOVERNANCE.yaml` instead of a second copy of
+    the role table; legacy owner fields only as the derived mirror of the
+    default role (set when exactly one member holds it, else null) and
+    decision_authority only when a default role exists.
 
-    Only acts when the CLI actually supplied `cell_owner_role`: an install
-    with no ownership input at all leaves the template's own explicitly-
-    marked fictional example team (`TEAM-PROFILE.md`'s "not defaults, replace
-    with your own team" disclaimer) untouched -- there is nothing CLI-
-    supplied to synchronize yet, and overwriting it to all-unresolved would
-    make TEAM-PROFILE.md fail `validate-cell.sh`'s pre-existing structural
-    requirement of exactly one `decision_authority: true` participant.
-
-    `new_from_template` only, per the task's own scope (`TEAM-PROFILE
-    ownership/profile synchronization ... For fresh new_from_template
-    installs`) -- `hydrate_existing_repo` targets may already own a
-    TEAM-PROFILE.md this script must never overwrite.
+    Acts only when the install named people: an install without any person
+    leaves the template's own fictional example team (already schema 0.2)
+    untouched. `new_from_template` only -- an existing repository's
+    TEAM-PROFILE.md is never overwritten here.
     """
-    cell_owner_role = governance.get("cell_owner_role")
-    if not cell_owner_role:
+    roles = governance.get("roles") or {}
+    people: List[Tuple[str, str]] = []
+    for role in roles:
+        for member in (roles[role] or {}).get("members") or []:
+            if member["human_id"] not in [h for h, _ in people]:
+                people.append((member["human_id"], member.get("display_name") or member["human_id"]))
+    for human_id, display in governance.get("_participants") or []:
+        if human_id not in [h for h, _ in people]:
+            people.append((human_id, display or human_id))
+    if not people:
         return None
     profile_path = target / "TEAM-PROFILE.md"
     if not profile_path.exists():
@@ -1324,81 +1460,40 @@ def sync_team_profile(
     import yaml  # already a soft dependency of this script (see write_yaml)
 
     fm = yaml.safe_load(frontmatter_text) or {}
+    for key in ("cell_owner_role", "decision_owner_roles", "role_bindings"):
+        fm.pop(key, None)
 
-    role_bindings = governance.get("role_bindings") or {}
-    decision_owner_roles = governance.get("decision_owner_roles") or {}
-
-    fm["cell_owner_role"] = cell_owner_role
-    fm["decision_owner_roles"] = {
-        cls: decision_owner_roles.get(cls, "unresolved") for cls in DECISION_CLASSES
-    }
-    fm["role_bindings"] = {
-        role: {
-            "human_id": binding.get("human_id"),
-            "display_name": binding.get("display_name"),
-            "bound_at": binding.get("bound_at"),
-            "bound_by": binding.get("bound_by"),
-        }
-        for role, binding in role_bindings.items()
-    }
-
-    # Defect #1 (BRIEF-20260717-004): a committed real Cell must never
-    # retain the raw `human:{{CELL_OWNER_ID}}` template token. This is a
-    # per-artifact provenance field (who this was confirmed for), distinct
-    # from cell_owner_role/role_bindings (ownership authority) -- see
-    # resolve_cell_identity.resolve_on_behalf_of_human_id's docstring. Only
-    # ever set from a real confirmed_by identity; explicitly null, never
-    # guessed, when unresolved.
+    # Defect #1 (BRIEF-20260717-004): never keep the raw human:{{CELL_OWNER_ID}}
+    # token; provenance only, set from a real confirmed_by identity or null.
     provenance = resolve_cell_identity.resolve_on_behalf_of_human_id(
         target, confirmed_by_override=confirmed_by
     )
     fm["on_behalf_of_human_id"] = provenance.value
 
-    owner_binding = role_bindings.get(cell_owner_role) or {}
-    owner_human_id = owner_binding.get("human_id")
-    owner_display = owner_binding.get("display_name") or owner_human_id
+    cell_owner_role = governance.get("cell_owner_role")
+    owner_humans = [m["human_id"] for m in (roles.get(cell_owner_role) or {}).get("members") or []] if cell_owner_role else []
+    single = owner_humans[0] if len(owner_humans) == 1 else None
+    display_of = dict(people)
+    for key in ("decision_owner", "decision_owner_id", "decision_owner_display"):
+        fm.pop(key, None)
+    if cell_owner_role:
+        fm["decision_owner"] = display_of.get(single) if single else None
+        fm["decision_owner_id"] = single
+        fm["decision_owner_display"] = display_of.get(single) if single else None
+    fm["ownership_source"] = ".bcos/CELL-GOVERNANCE.yaml"
+    participants: List[Dict[str, Any]] = []
+    for human_id, display in people:
+        row: Dict[str, Any] = {"human_id": human_id, "display_name": display, "github": None, "role": "member"}
+        if cell_owner_role:
+            row["decision_authority"] = human_id in owner_humans
+        participants.append(row)
+    fm.pop("participants", None)
+    fm["participants"] = participants
 
-    participants: Optional[List[Dict[str, Any]]] = None
-    if owner_human_id:
-        # Legacy flat-field mirroring rule (kernel/schemas/teamcell-cell-ownership.
-        # schema.md): non-null exactly when role_bindings[cell_owner_role] is
-        # bound; participants[] is derived from every bound role so the
-        # human-authored copy and the machine-parsed copy can never disagree.
-        fm["decision_owner"] = owner_display
-        fm["decision_owner_id"] = owner_human_id
-        fm["decision_owner_display"] = owner_display
-        participants = []
-        for role in sorted(role_bindings):
-            binding = role_bindings[role]
-            human_id = binding.get("human_id")
-            if not human_id:
-                continue
-            participants.append(
-                {
-                    "human_id": human_id,
-                    "display_name": binding.get("display_name") or human_id,
-                    "github": None,
-                    "role": "owner" if role == cell_owner_role else "collaborator",
-                    "decision_authority": role == cell_owner_role,
-                }
-            )
-        fm["participants"] = participants
-    # else: cell_owner_role is named but currently unbound (schema state 2 --
-    # "role unbound"). The legacy flat fields and participants[] are left as
-    # the template shipped them rather than forced to null/empty, which
-    # would make validate-cell.sh's pre-existing "exactly one
-    # decision_authority: true participant" structural check unsatisfiable
-    # for a Cell that has deliberately named a role without yet appointing a
-    # human to it. cell_owner_role/decision_owner_roles/role_bindings above
-    # are still synchronized regardless, so the unbound state itself is
-    # never hidden.
-
-    new_frontmatter = yaml.safe_dump(fm, sort_keys=False, default_flow_style=False)
+    new_frontmatter = yaml.safe_dump(fm, sort_keys=False, default_flow_style=False, allow_unicode=True, width=10**6)
     new_text = "---\n" + new_frontmatter + "---\n" + body_text
-
-    if participants is not None:
-        new_text = _rewrite_participant_registry_table(new_text, participants)
-        new_text = _rewrite_team_members_bullet(new_text, participants)
+    new_text = _rewrite_participant_registry_table(new_text, participants)
+    new_text = _rewrite_team_members_bullet(new_text, participants)
 
     profile_path.write_text(new_text, encoding="utf-8")
     return "TEAM-PROFILE.md"
@@ -1417,9 +1512,10 @@ def _rewrite_participant_registry_table(text: str, participants: List[Dict[str, 
     data_end = data_start
     while data_end < len(lines) and lines[data_end].lstrip().startswith("|"):
         data_end += 1
+    with_authority = "Decision Authority" in lines[header_idx]
     new_rows = [
-        f"| `{p['human_id']}` | {p['display_name']} | `{p['github'] or 'null'}` | "
-        f"{p['role']} | {'yes' if p['decision_authority'] else 'no'} |\n"
+        f"| `{p['human_id']}` | {p['display_name']} | `{p['github'] or 'null'}` | {p['role']} |"
+        + (f" {'yes' if p.get('decision_authority') else 'no'} |" if with_authority else "") + "\n"
         for p in participants
     ]
     return "".join(lines[:data_start] + new_rows + lines[data_end:])
@@ -1553,7 +1649,7 @@ def mutate_new_from_template(ctx: PreviewContext) -> MutationResult:
                 dest = ctx.target / target_rel
                 dest.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(src, dest)
-    write_governance_file_if_absent(ctx.target, ctx.governance)
+    write_governance_file_if_absent(ctx.target, ctx.governance, resolve_kit_root(ctx.repo_root, ctx.args.variant))
     sync_team_profile(ctx.target, ctx.governance, confirmed_by=ctx.args.confirmed_by)
     # Mandatory personalization runs last: it reads the just-written governance
     # file and the installed procedures, so its facts are the Cell's own.
@@ -1588,7 +1684,7 @@ def mutate_hydrate_existing_repo(ctx: PreviewContext) -> MutationResult:
         dest.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(src, dest)
         created.append(rel)
-    gov_written = write_governance_file_if_absent(ctx.target, ctx.governance)
+    gov_written = write_governance_file_if_absent(ctx.target, ctx.governance, kit_root)
     if gov_written:
         created.append(gov_written)
     return MutationResult(
@@ -1659,7 +1755,8 @@ def mutate_clone_existing_cell(ctx: PreviewContext) -> MutationResult:
         gov_path = ctx.target / ".bcos" / "CELL-GOVERNANCE.yaml"
         was_copied = gov_path.exists() and str(Path(".bcos") / "CELL-GOVERNANCE.yaml") in (created + changed)
         gov_path.parent.mkdir(parents=True, exist_ok=True)
-        write_yaml(gov_path, {"schema_version": "0.1", **ctx.governance})
+        roles_module = load_kit_roles(resolve_kit_root(ctx.repo_root, ctx.args.variant))
+        gov_path.write_text(roles_module.dump_governance(governance_file_payload(ctx.governance)), encoding="utf-8")
         rel = str(Path(".bcos") / "CELL-GOVERNANCE.yaml")
         if was_copied and rel not in changed:
             changed.append(rel)
@@ -1845,7 +1942,7 @@ def write_manifest(ctx: PreviewContext, mutation: MutationResult) -> Path:
             ),
         },
         "target": {"repository": ctx.args.target_repo, "path": str(ctx.target)},
-        "governance": ctx.governance,
+        "governance": governance_file_payload(ctx.governance),
         "installed_packages": ctx.installed_packages,
         "personalization": personalization_manifest_block(ctx, mutation),
         "files": {"created": mutation.created, "changed": mutation.changed},
@@ -1890,8 +1987,12 @@ def parse_args(argv: Sequence[str]) -> argparse.Namespace:
     p.add_argument("--governance-profile", choices=GOVERNANCE_PROFILES, default=None)
     p.add_argument("--governance-selected-by", default=None, help="human:<id> or agent:<id> — required with --governance-profile")
     p.add_argument("--cell-owner-role", default=None)
-    p.add_argument("--owner-role", action="append", default=[], help="CLASS=ROLE, may repeat")
-    p.add_argument("--bind-role", action="append", default=[], help="ROLE=HUMAN_ID[:DISPLAY_NAME], may repeat")
+    p.add_argument("--owner-role", action="append", default=[], help="CLASS=ROLE or CLASS=team (any active participant), may repeat; classes not named stay unresolved")
+    p.add_argument("--bind-role", action="append", default=[], help="ROLE=HUMAN_ID[:DISPLAY_NAME], may repeat (same as --role-member)")
+    p.add_argument("--role-member", action="append", default=[], help="ROLE=HUMAN_ID[:DISPLAY_NAME], may repeat; several members per role allowed (team roles, schema 0.2)")
+    p.add_argument("--participant", action="append", default=[], help="HUMAN_ID[:DISPLAY_NAME] on the Cell without a role, may repeat")
+    p.add_argument("--four-eyes", action="append", default=[], help="decision CLASS that needs two different entitled people, may repeat (default: none)")
+    p.add_argument("--delivery-target", action="append", default=[], help="ID|RELEASE_PATH|AUDIENCE of an established, approved delivery target, may repeat")
     p.add_argument("--package", action="append", default=[], help="PACKAGE_ID=REPO@REF, may repeat")
     p.add_argument(
         "--optional-package",

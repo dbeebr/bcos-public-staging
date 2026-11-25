@@ -110,6 +110,29 @@ resolve_governance_facts() {
   # Own variable name: $role is the user's role/title answer (step 3).
   owner_role_value=$(sed -n 's/^cell_owner_role:[	 ]*//p' "$gov_file" | sed -n '1p' | sed 's/^"//; s/"$//')
   [ -n "$owner_role_value" ] && [ "$owner_role_value" != "null" ] && bound_human_role=$owner_role_value
+  schema_value=$(sed -n 's/^schema_version:[	 ]*//p' "$gov_file" | sed -n '1p' | sed "s/^[\"']//; s/[\"'][	 ]*\$//")
+  if [ "$schema_value" = "0.2" ]; then
+    # Team roles (schema 0.2): no single owner is assumed. A default role is
+    # shown with its members (several allowed); a team Cell has none.
+    if [ "$bound_human_role" = "unresolved" ]; then
+      bound_human_role='none'
+      bound_human_id='no single owner'
+      bound_human_display='team Cell'
+      return 0
+    fi
+    members=$(awk -v role_key="  $bound_human_role:" '
+      $0 == "roles:" { in_r = 1; next }
+      in_r && index($0, role_key) == 1 { in_role = 1; next }
+      in_role && $0 ~ /^ *- *human_id:/ { v = $0; sub(/^ *- *human_id:[	 ]*/, "", v); gsub(/^"|"$/, "", v); ids = ids (ids ? ", " : "") v }
+      in_role && $0 ~ /^ *display_name:/ { v = $0; sub(/^ *display_name:[	 ]*/, "", v); gsub(/^"|"$/, "", v); names = names (names ? ", " : "") v }
+      in_r && $0 !~ /^  / && $0 != "" { in_r = 0; in_role = 0 }
+      in_role && $0 ~ /^  [^ ]/ && index($0, role_key) != 1 { in_role = 0 }
+      END { print ids "|" names }
+    ' "$gov_file")
+    [ -n "${members%%|*}" ] && bound_human_id=${members%%|*}
+    [ -n "${members#*|}" ] && bound_human_display=${members#*|}
+    return 0
+  fi
   [ "$bound_human_role" = "unresolved" ] && return 0
 
   human_id=$(awk -v role_key="  $bound_human_role:" '

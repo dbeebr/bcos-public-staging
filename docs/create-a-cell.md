@@ -84,9 +84,9 @@ file). `scripts/personalize-team-cell.sh` remains as the interactive
 alternative for Cells that predate this step; it stops on a Cell the installer
 already personalized.
 
-Then replace the fictional example team in `TEAM-PROFILE.md`, select a
-governance profile in `.bcos/CELL-GOVERNANCE.yaml` when ready, and create
-your first work item as `work/TASK-YYYYMMDD-NNN-<slug>.md` from
+Then replace the fictional example team in `TEAM-PROFILE.md`, set who
+decides what once in `.bcos/CELL-GOVERNANCE.yaml` (see "Team roles" below),
+and give your agent its first work order or create it as `work/TASK-YYYYMMDD-NNN-<slug>.md` from
 `work/TEMPLATE.task.md`. It is executable once
 `python3 scripts/validate-completion.py --ready <path>` reports READY; what
 nobody knows yet stays marked `OPEN: ...` instead of being guessed.
@@ -113,6 +113,55 @@ What each step guarantees:
   written; see `teamcell-install-semantics.md`.
 - Running `scripts/bootstrap-team-cell.sh` directly is not a supported entry
   point — it skips preview, confirmation, governance file and receipt.
+
+### Team roles: who decides, without a global owner
+
+`.bcos/CELL-GOVERNANCE.yaml` is the one place a Cell keeps its roles
+(schema 0.2). Per decision class it names a role (any active member decides
+alone), `team` (any participant: the team mandate, typical for routine
+work) or `unresolved` (nobody yet — only that action waits; nothing is
+escalated to a repo owner, founder, lead or requester). Two people are needed
+only for classes listed in `four_eyes_classes`. A team can set this at install
+time, for example:
+
+```sh
+python3 scripts/teamcell-install-preview.py ../team-cell --mode new_from_template \
+  --cell-name "Team Cell" --governance-profile quick_build --governance-selected-by "human:$MY_ID" \
+  --owner-role routine_work=team --owner-role people_impacting=team --owner-role external_visibility=frontend \
+  --role-member "frontend=human:$MY_ID:Me" --role-member "frontend=human:colleague:Colleague" \
+  --delivery-target "team-display|main -> existing team display deploy|our team"
+```
+
+The preview lists all ten decision classes with their gate and who may
+decide. Inside the Cell, `python3 scripts/cell-roles.py show` prints the same,
+`can-decide <class> <human>` answers one case, and `add-member` /
+`end-member` change staffing (a `people_impacting` decision by another
+entitled person; nobody adds themselves; an ended membership keeps earlier
+decisions attributable). Decided gates name `decided_by` (the human) and
+`acting_agent_id` (the agent), checked by `./scripts/validate-cell.sh`.
+`AGENTS.md`, the README, the generated project instructions and (Plus)
+`ONBOARDING.md` carry the same "When does my agent ask?" answer.
+
+### Upgrade an existing Cell
+
+Cells installed from an earlier release keep working; their one-owner
+configuration stays valid. To bring one to this release, from a clone of
+this repository:
+
+```sh
+python3 scripts/teamcell-cell-upgrade.py ../my-cell            # preview, writes nothing
+python3 scripts/teamcell-cell-upgrade.py ../my-cell --confirm --confirmed-by "human:$MY_ID"
+```
+
+The Cell must have a clean working tree. The upgrade replaces only kit files
+the Cell still carries unchanged from an earlier release
+(`distribution/teamcell-lite/KIT-FILE-HISTORY.json`), keeps files your team
+changed and lists them, adds the shared answer block, migrates the roles to
+schema 0.2 without granting any additional right (a bound owner keeps exactly
+their classes; unresolved stays unresolved; contradicting old copies become
+unresolved), re-renders the generated instructions, writes
+`.installation/TEAMCELL-UPGRADE-<UTC>.yaml` and runs the Cell's validator. It
+commits nothing: review `git diff` in the Cell and commit it there.
 
 The rest of this page describes the manual path: building the same core tier
 by hand, which is also how to understand what the kit contains.

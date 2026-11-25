@@ -26,15 +26,24 @@ They are not a separate `bcos_type`.
 Use `human-gates/TEMPLATE.human-gate.md` when a change is costly, sensitive,
 hard to reverse, or changes trusted team state.
 
-Each human gate must name the decision owner by role (`decision_owner_role`)
-— a stable human ID (`decision_owner_id`) is filled in once a specific
-person is bound to that role in `.bcos/CELL-GOVERNANCE.yaml` — and list the
-expected human reviewers. An unassigned decision class (`unresolved`) or a
-named-but-unbound role (`decision_owner_id: null`) must stay visibly
-unresolved; never default to any name.
+Each human gate names the deciding role (`decision_owner_role`: the role
+`.bcos/CELL-GOVERNANCE.yaml` names for the gate's `decision_class`, `team`,
+or `unresolved`) and the expected reviewers. `decision_owner_id` is set only
+when exactly one person holds that role; otherwise it stays `null` and any
+active member of the role may decide. An unassigned class (`unresolved`) or
+a role without an active member blocks only this gate: never route it to
+someone else and never default to any name.
+
+When the gate is decided, record who actually decided: `decided_by` (the
+human), `decided_at`, `acting_agent_id` when an agent recorded or executed
+the decision, and `second_decided_by` for a class listed in
+`four_eyes_classes`. `./scripts/validate-cell.sh` checks that each person was
+entitled for that class on that date (`python3 scripts/cell-roles.py
+can-decide <class> <human>`).
 
 `gate_status` lifecycle: `draft` while the question is still being written,
 `open` while the decision is pending, then exactly one of `accepted`,
-`changes-requested`, `rejected` (set by the decision owner) or `withdrawn`
-(the question no longer applies). Only a human decision
-owner moves a gate out of `open`; agents may draft and propose, never decide.
+`changes-requested`, `rejected` (set by an entitled member of the deciding
+role) or `withdrawn` (the question no longer applies). Only an entitled human
+moves a gate out of `open`; agents may draft, propose and record the decision
+(`acting_agent_id`), never decide.

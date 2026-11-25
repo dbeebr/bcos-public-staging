@@ -15,54 +15,71 @@ target does not already have one. Until the real file exists, its absence is a
 valid pre-configuration state — never an error, and never licence to assume a
 profile.
 
-## Object shape
+## Object shape (schema 0.2)
 
 ```yaml
-schema_version: "0.1"
+schema_version: "0.2"
 
 governance_profile: quick_build | operating_team | compliance_safety | null
 legacy_unresolved: true | false
 
-cell_owner_role: <role-slug> | null
-decision_owner_roles:          # all ten classes, see ownership schema
-  routine_work: <role-slug> | unresolved
+cell_owner_role: <role-slug> | null       # optional default role; null = no global owner
+decision_owner_roles:                      # all ten classes: <role-slug> | team | unresolved
+  routine_work: team
   # ... remaining nine classes ...
-role_bindings:
+roles:                                     # the one place role staffing is kept
   <role-slug>:
-    human_id: human:<id> | null
-    display_name: <name> | null
-    bound_at: <YYYY-MM-DD> | null
-    bound_by: human:<id> | agent:<id> | null
+    members:
+      - human_id: human:<id>
+        display_name: <name>
+        since: <YYYY-MM-DD>
+        until: <YYYY-MM-DD> | null
+        assigned_by: human:<id>
+        assigned_via: installation | migration | human-gates/<file>.md
+four_eyes_classes: []                      # classes that need two different people
+delivery_targets: []                       # approved release targets (see ownership schema)
 
 selected_at: <YYYY-MM-DD> | null
 selected_by: human:<id> | agent:<id> | null
 
-profile_recommendation:        # optional; may be null
+profile_recommendation:                    # optional; may be null
   recommended_profile: quick_build | operating_team | compliance_safety | null
   status: recommended_pending_confirmation | confirmed | overridden | null
   rationale: <string> | null
   recorded_at: <YYYY-MM-DD> | null
   recorded_by: human:<id> | agent:<id> | null
   confirming_gate: <repo-relative path to human-gates/*.md> | null
+
+upgraded_from:                             # set by scripts/cell-roles.py upgrade, else null
+  schema_version: "0.1"
+  at: <YYYY-MM-DD>
+  by: human:<id> | agent:<id>
+  notes: [<conflicts resolved to unresolved/empty>]
 ```
+
+Schema 0.1 (still valid until upgraded) had `role_bindings` (one human per
+role) instead of `roles`, no `team` value, no `four_eyes_classes`,
+`delivery_targets` or `upgraded_from`, and kept the ownership block also in
+`TEAM-PROFILE.md`.
 
 ## Fields
 
 | Field | Required | Rule |
 |---|---|---|
-| `schema_version` | yes | Schema version the file was written against, e.g. `"0.1"`. |
+| `schema_version` | yes | `"0.2"` for team roles; `"0.1"` for an unchanged earlier Cell. |
 | `governance_profile` | yes | One of the three profiles, or `null`. `null` only together with `legacy_unresolved: true`. |
 | `legacy_unresolved` | yes | `true` while no profile has been explicitly selected; `false` once a profile, `selected_at` and `selected_by` are set. |
-| `cell_owner_role`, `decision_owner_roles`, `role_bindings` | yes | Same shape and semantics as `schemas/teamcell-cell-ownership.schema.md`. Before ownership is configured: `cell_owner_role: null`, every class `unresolved`, `role_bindings: {}`. |
+| `cell_owner_role`, `decision_owner_roles`, `roles`, `four_eyes_classes`, `delivery_targets` | yes | Shape and rules in `schemas/teamcell-cell-ownership.schema.md`. Before ownership is configured: `cell_owner_role: null`, every class `unresolved`, `roles: {}`, both lists empty. |
 | `selected_at` | when profile set | Date a human explicitly selected the profile; else `null`. |
 | `selected_by` | when profile set | Who made the selection; else `null`. `agent:<id>` only when acting on explicit human instruction for this selection. |
 | `profile_recommendation` | no | See below. |
+| `upgraded_from` | no | Written by the upgrade from schema 0.1; bounds the date of `migration` entries. |
 
 ### Profiles
 
 | Profile | Intended use |
 |---|---|
-| `quick_build` | Early exploration and low-risk work. |
+| `quick_build` | Early exploration and low-risk work. Commissioned routine work runs end-to-end, including merge and release into an established target (see "Delivery into an established target" in the matrix). |
 | `operating_team` | Default recommendation for normal team work. |
 | `compliance_safety` | Regulated or high-risk work. |
 
@@ -104,6 +121,9 @@ a new receipt.
 
 ## Validation expectations
 
+Run by `python3 scripts/cell-roles.py check` (called from
+`./scripts/validate-cell.sh`) for a schema 0.2 Cell:
+
 - `governance_profile` is one of the three values or `null`.
 - `governance_profile` is `null` if and only if `legacy_unresolved: true`.
 - If `governance_profile` is non-null, `selected_at` and `selected_by` are
@@ -115,36 +135,38 @@ a new receipt.
 ## Example (illustrative, not a default)
 
 ```yaml
-schema_version: "0.1"
-governance_profile: null
-legacy_unresolved: true
-cell_owner_role: founder
+schema_version: "0.2"
+governance_profile: quick_build
+legacy_unresolved: false
+cell_owner_role: null
 decision_owner_roles:
-  routine_work: founder
-  material_scope_change: founder
-  priority_change: founder
-  budget_change: founder
-  customer_promise: founder
-  legal_privacy: founder
-  people_impacting: founder
-  irreversible_action: founder
-  security_change: founder
-  external_visibility: founder
-role_bindings:
-  founder:
-    human_id: human:example-founder
-    display_name: "Example Founder"
-    bound_at: 2026-07-14
-    bound_by: human:example-founder
-selected_at: null
-selected_by: null
-profile_recommendation:
-  recommended_profile: operating_team
-  status: recommended_pending_confirmation
-  rationale: "Example: single-founder Cell moving toward normal team operation."
-  recorded_at: 2026-07-14
-  recorded_by: agent:example-agent
-  confirming_gate: human-gates/example-confirm-governance-profile.md
+  routine_work: team
+  material_scope_change: team
+  priority_change: team
+  budget_change: unresolved
+  customer_promise: product
+  legal_privacy: unresolved
+  people_impacting: team
+  irreversible_action: product
+  security_change: unresolved
+  external_visibility: product
+roles:
+  product:
+    members:
+      - human_id: human:example-a
+        display_name: "Example A"
+        since: "2026-11-25"
+        until: null
+        assigned_by: human:example-a
+        assigned_via: installation
+four_eyes_classes: []
+delivery_targets: []
+selected_at: "2026-11-25"
+selected_by: human:example-a
+profile_recommendation: null
+upgraded_from: null
 ```
 
-Resolved ownership, unresolved profile, recommendation awaiting confirmation.
+A team Cell without a global owner: routine work under the team mandate,
+product decisions by any active member of `product`, budget, legal/privacy and
+security visibly unresolved (only those actions wait).

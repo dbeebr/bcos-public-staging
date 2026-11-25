@@ -134,16 +134,36 @@ must not promise anything the receipt fails to record.
 ## Ownership and governance across modes
 
 - `new_from_template`: ownership starts fully unresolved unless the human
-  supplies values in the preview step (`--cell-owner-role`,
-  `--owner-role CLASS=ROLE`, `--bind-role ROLE=HUMAN_ID[:DISPLAY]`). A profile
-  is recorded only with `--governance-profile` plus `--governance-selected-by`;
-  otherwise `legacy_unresolved: true`. The template ships no named owner.
+  supplies values in the preview step: `--owner-role CLASS=ROLE|team`,
+  `--role-member ROLE=HUMAN_ID[:DISPLAY]` (repeatable, several members per
+  role; `--bind-role` is the earlier spelling), `--participant`,
+  `--four-eyes CLASS`, `--delivery-target ID|RELEASE_PATH|AUDIENCE` and the
+  optional `--cell-owner-role`. The file is written in schema 0.2 (team
+  roles); the preview resolves all ten decision classes. Founding members and
+  targets are recorded as `assigned_via: installation` by the confirming
+  human — an agent alone cannot found them. A profile is recorded only with
+  `--governance-profile` plus `--governance-selected-by`; otherwise
+  `legacy_unresolved: true`. The template ships no named owner.
 - `hydrate_existing_repo`: existing governance/ownership state is never
   overwritten; if none exists, it starts unresolved.
 - `clone_existing_cell`: the source Cell's `TEAM-PROFILE.md` and
   `.bcos/CELL-GOVERNANCE.yaml` do not automatically apply. They are reset to
   unresolved unless the human explicitly opts to carry them over
   (`--carry-over-governance`).
+
+## Upgrading an existing Cell
+
+An existing Cell is never re-installed. `scripts/teamcell-cell-upgrade.py
+<cell>` previews (exit 2, writes nothing); `--confirm --confirmed-by <id>`
+replaces only kit files the Cell carries unchanged from an earlier release
+(`distribution/teamcell-lite/KIT-FILE-HISTORY.json`), keeps team-changed files
+and lists them, writes the shared "When does my agent ask?" block, migrates
+ownership from schema 0.1 to 0.2 without granting any additional right,
+re-renders the generated instructions, writes
+`.installation/TEAMCELL-UPGRADE-<UTC>.yaml` and runs the Cell's validator.
+It refuses a Cell with uncommitted changes and commits nothing. Exit codes:
+0 upgraded, 1 upgraded but the Cell's validator fails, 2 preview, 3 refused,
+64 usage.
 
 ## Preflight
 

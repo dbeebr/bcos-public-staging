@@ -1,6 +1,6 @@
 # Teamcell Lite distribution
 
-`bootstrap-kit/` is the installable Teamcell Lite v0.4 template (release candidate 5): the complete
+`bootstrap-kit/` is the installable Teamcell Lite v0.4 template (release candidate 10, team roles): the complete
 baseline Cell plus the source material of the two optional packages under
 `bootstrap-kit/profiles/plus/` (installed only when selected, never copied
 into a Cell as `profiles/`).
@@ -8,6 +8,12 @@ into a Cell as `profiles/`).
 Do not copy this folder by hand. Install a Cell with the preview-first
 installer from the repository root — see `docs/create-a-cell.md`
 ("Install path") and `docs/teamcell-install-semantics.md`.
+
+To bring an already installed Cell to this kit, use
+`scripts/teamcell-cell-upgrade.py` (preview first, then `--confirm`).
+`KIT-FILE-HISTORY.json` lists the sha256 of every earlier release's version of
+each kit file; the upgrade replaces only files a Cell still carries
+unchanged and keeps everything a team edited.
 
 `SOURCE-MANIFEST.json` records where the kit and the installer tools came
 from, the release `version_label`, every kit file's sha256 and the kit's tree

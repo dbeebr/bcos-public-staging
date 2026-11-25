@@ -20,7 +20,7 @@ These are exactly the `decision_owner_roles` keys in
 | `people_impacting` | The decision materially affects a person's role, workload, standing or livelihood. |
 | `irreversible_action` | The action cannot be cheaply undone (data deletion, irreversible external commitment). |
 | `security_change` | Security posture, access control or credential handling changes. |
-| `external_visibility` | Output becomes visible outside the Cell. |
+| `external_visibility` | Output becomes visible outside the Cell to a new audience, publication target or data recipient. Recurring delivery into an established, approved target is not this class (see "Delivery into an established target"). |
 
 ## Matrix
 
@@ -59,6 +59,21 @@ intentional:
 A team that wants these two classes hard-gated on top of normal operation
 selects `compliance_safety`. Tools must not reinterpret `operating_team`.
 
+## Delivery into an established target
+
+Class membership follows the effect of an action, not the verbs merge, deploy
+or release. Merging a normal pull request and the deploy it triggers through a
+release path that already exists and is already approved is `routine_work` (or
+the class of the change's own content). It is not `external_visibility`.
+`external_visibility` applies when output reaches a new audience, a new
+publication target or a new data recipient, or when the release path itself
+changes.
+
+This reading applies to all three profiles and changes no matrix cell:
+`compliance_safety` still gates `routine_work`, and the `operating_team` and
+`quick_build` rows stay as listed. A commission can still exclude delivery
+("no deploy"); that bound holds.
+
 ## `compliance_safety`
 
 `compliance_safety` hard-gates all governed mutations with no implicit
@@ -80,9 +95,27 @@ applies. That absence is surfaced as a blocking, visible state — never
 defaulted to any profile's column.
 
 When a gate is required, it is routed to the role named in
-`decision_owner_roles.<class>`, or reported as blocked per the ownership
-schema's two unresolved states (class unresolved, or role unbound). A gate is
-never routed to a hardcoded person.
+`decision_owner_roles.<class>` (any active member decides alone), to the
+whole team for `team`, or reported as blocked per the ownership schema's two
+unresolved states (class unresolved, or role without an active member). A gate
+is never routed to a hardcoded person.
+
+## Who decides in a team Cell
+
+Team roles (ownership schema 0.2). This changes
+no matrix cell: the matrix says *whether* a gate is needed, the Cell's role
+table says *who* may decide it.
+
+| Case | Behavior |
+|---|---|
+| Work is commissioned and inside the existing mandate | The agent delivers to the agreed target (`delivery_targets`). No new yes for the merge or the regular deploy. |
+| New effect the profile gates | A matching, already recorded decision still holds. Otherwise one active member of the role named for that class decides; two different people only where `four_eyes_classes` says so. |
+| Responsible role unstaffed or `unresolved` | Only the affected action stays open. The agent names the missing role and continues independent work. No automatic routing to a repo owner, Cell founder, team lead or requester. |
+
+A Cell needs no global owner (`cell_owner_role: null`). Legacy owner fields in
+`TEAM-PROFILE.md` document a former single-person Cell; no installer, agent,
+validator or view derives a blanket approval, a mandatory assignee or an
+automatic escalation from them.
 
 ## Out of scope
 

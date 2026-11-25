@@ -46,6 +46,15 @@ What changes when this work is done?
 - `PROJECT.md`
 - Add only directly relevant files.
 
+## Gates And Authority
+
+<!-- Optional: delete this section when the work depends on no decision beyond
+     the routine defaults. One line per decision or limit, with who owns it. A
+     decision nobody has made stays "OPEN: <what>" here, where --ready blocks
+     on it; an "OPEN:" in Context does not block. -->
+
+- OPEN: <decision this work depends on> — <decision owner>
+
 ## Procedures
 
 <!-- Planner: check the Procedure Index in CONTEXT_INDEX.md. One line per

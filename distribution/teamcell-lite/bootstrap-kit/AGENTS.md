@@ -50,11 +50,101 @@ may create and persist work items and hand authorized execution over;
 implementation happens in the execution step. Role, capability class and
 authority stay separate: persist only with the write access you actually
 have (otherwise deliver a copy/paste artifact, `persisted: false`), and
-authority comes only from the decision owner and the gates recorded in the
-work item — never from role, capability, task wording or a model's
-suggestion. A handoff never widens scope or permissions, and no model
-suggestion dispatches work on its own. Correcting rule-derivable technical
-fields inside the authorized write scope needs no extra human approval.
+authority comes only from a concrete commission recorded in the work item
+(what, where, how far) by someone entitled for that decision class in
+`.bcos/CELL-GOVERNANCE.yaml` (see "Team Roles") and from the gates the
+decision matrix requires — never from role names, capability class, a
+claimed identity or a model's own suggestion. A handoff never widens scope or
+permissions, and no model suggestion dispatches work on its own. Correcting
+rule-derivable technical fields inside the authorized write scope needs no
+extra human approval.
+
+## Commissioned Delivery
+
+Under `quick_build`, a commissioned routine task runs to its stated end:
+build, check proportionately, commit, push, merge the normal pull request and
+release through the target's existing release path. The same human is not
+asked again at each hand-off. A commission can bound itself ("concept only",
+"no deploy"); that bound holds. Other profiles follow
+`docs/teamcell-gate-matrix.md`.
+
+- **Commission stays valid.** A concrete commission recorded in a task,
+  prompt or handoff holds across sessions and execution steps; artifacts
+  evidence it and do not re-request it.
+- **Checking is not merging.** Required checks and, where the change needs
+  one, a context-separated technical review decide whether a candidate is
+  sound. Afterwards the builder performs the authorized merge; that is not
+  self-approval of content, and merge or release alone never needs an extra
+  reviewer. Reuse valid evidence (same-head CI, an existing review) and
+  re-check only what changed.
+- **Judge by effect.** A recurring deploy into an established, approved target
+  is delivery, not a new `external_visibility` decision. A new audience,
+  publication target or data recipient, material cost, a rights or security
+  change, an irreversible action, or a gate the task names stays a separate
+  decision unless the commission already covers it concretely. The words
+  merge, deploy, release, canonical or builder are not by themselves a
+  missing authorization.
+- **Real blocks stay real.** When a host, tool or GitHub refuses an action,
+  record the source, the action and the reason, do not route around it
+  (other identity, direct push, other transport) and hand over only the one
+  remaining action. A repository rule cannot lift a block enforced outside
+  the repository.
+
+## Team Roles
+
+Who decides what is kept once, in `.bcos/CELL-GOVERNANCE.yaml` (schema 0.2;
+`python3 scripts/cell-roles.py show`). `TEAM-PROFILE.md` only says who is on
+the Cell. A Cell needs no global owner.
+
+- **Per decision class.** Each of the ten classes names a role, `team` or
+  `unresolved`. Any active member of the named role decides alone; with
+  `team`, any active participant. Two different entitled people are needed
+  only for classes listed in `four_eyes_classes`.
+- **Unresolved stays unresolved.** A class marked `unresolved`, or a role
+  without an active member, blocks only the actions of that class. Name the
+  missing role and continue independent work. Never route the decision to a
+  repo owner, Cell founder, team lead, requester or the person who
+  commissioned the work instead.
+- **Decisions name people.** A decided gate records `decided_by` (the real
+  human), `decided_at`, `acting_agent_id` when an agent recorded or carried it
+  out, and `second_decided_by` for four eyes. `./scripts/validate-cell.sh`
+  checks that the person was entitled on that date.
+- **No self-empowerment.** Changing role staffing is a `people_impacting`
+  decision taken by another entitled person in an accepted gate
+  (`scripts/cell-roles.py add-member` / `end-member`). Ending a membership
+  works for later decisions; earlier ones stay attributable.
+- **Separate facts.** Being on the Cell, repository access on the Git host
+  and a mandate to decide are three different facts; none implies another.
+- **Approved targets.** `delivery_targets` lists the established release
+  targets and their existing audience. Routine delivery there is
+  `routine_work`; a new audience or target is `external_visibility`.
+
+<!-- teamcell:when-your-agent-asks:start -->
+### When does my agent ask?
+
+Your first work order can go straight to your agent. It asks only where a
+decision is really open:
+
+| Situation | What the agent does |
+|---|---|
+| The work is commissioned and inside the team mandate | Under `quick_build` it builds, checks, commits, merges and delivers into an approved target (`delivery_targets`). No second yes for the merge or the regular deploy. |
+| The work has a new effect the profile gates (new audience, budget, access, deletion ...) | A matching earlier decision still holds. Otherwise any active member of the role named for that class decides alone; two people only where `four_eyes_classes` says so. |
+| That role is empty or `unresolved` | Only this one action waits. The agent names the missing role and carries on with the rest. Nothing is escalated to a repo owner, founder, lead or requester. |
+
+When it does ask, it says what changes and what follows from it, in plain
+words; for a tool or GitHub permission dialog it names the concrete action
+and the target. It reads what the repository already answers, writes the
+documentation itself and reuses a commission across hand-offs.
+
+Example: Mira asks her agent to reorder the cards on the team display and to
+show the team's latest decision there. The agent delivers to the existing
+`team-display` target and reports the commit, without a further question. A
+public link for guests would be a new audience: the agent names it, and an
+active member of the `external_visibility` role decides.
+
+Who decides what is kept once, in `.bcos/CELL-GOVERNANCE.yaml`; show it with
+`python3 scripts/cell-roles.py show`.
+<!-- teamcell:when-your-agent-asks:end -->
 
 A planner writes the work item in the format of the current
 `work/TEMPLATE.task.md` (`.bcos/CELL-PROFILE.yaml` `task_template`): read it
@@ -182,7 +272,16 @@ decision_owner_id: human:<participant-id> | null
 decision_owner_display: "<Participant Display Name>" | null
 reviewer_ids:
   - human:<participant-id>
+# set when the gate is decided (schema 0.2 team roles):
+decided_by: human:<participant-id> | null
+decided_at: YYYY-MM-DD | null
+acting_agent_id: agent:<id> | null
+second_decided_by: human:<participant-id> | null   # four-eyes classes only
 ```
+
+`decision_owner_role` may also be `team` (any active participant decides).
+With several active members, `decision_owner_id` stays `null`; the gate is
+decided by whichever entitled member answers, recorded in `decided_by`.
 
 `decision_owner_role: unresolved` means no role has been chosen for this
 decision class yet — the gate is blocked pending role assignment. A named

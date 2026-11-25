@@ -48,8 +48,35 @@ Open items: [`work/`](work/). Closed items and decisions: [`history/`](history/)
 ## 5. What may agents do?
 
 Write to `work/`, `inbox/`, `history/`, and propose `human-gates/` entries.
-Agents never close a Human Gate and never change `TEAM-PROFILE.md` without a
-human decision recorded there.
+Agents never close a Human Gate and never change `TEAM-PROFILE.md` or the
+roles in `.bcos/CELL-GOVERNANCE.yaml` without a human decision recorded there.
+
+<!-- teamcell:when-your-agent-asks:start -->
+### When does my agent ask?
+
+Your first work order can go straight to your agent. It asks only where a
+decision is really open:
+
+| Situation | What the agent does |
+|---|---|
+| The work is commissioned and inside the team mandate | Under `quick_build` it builds, checks, commits, merges and delivers into an approved target (`delivery_targets`). No second yes for the merge or the regular deploy. |
+| The work has a new effect the profile gates (new audience, budget, access, deletion ...) | A matching earlier decision still holds. Otherwise any active member of the role named for that class decides alone; two people only where `four_eyes_classes` says so. |
+| That role is empty or `unresolved` | Only this one action waits. The agent names the missing role and carries on with the rest. Nothing is escalated to a repo owner, founder, lead or requester. |
+
+When it does ask, it says what changes and what follows from it, in plain
+words; for a tool or GitHub permission dialog it names the concrete action
+and the target. It reads what the repository already answers, writes the
+documentation itself and reuses a commission across hand-offs.
+
+Example: Mira asks her agent to reorder the cards on the team display and to
+show the team's latest decision there. The agent delivers to the existing
+`team-display` target and reports the commit, without a further question. A
+public link for guests would be a new audience: the agent names it, and an
+active member of the `external_visibility` role decides.
+
+Who decides what is kept once, in `.bcos/CELL-GOVERNANCE.yaml`; show it with
+`python3 scripts/cell-roles.py show`.
+<!-- teamcell:when-your-agent-asks:end -->
 
 ## 6. How do I see what changed?
 

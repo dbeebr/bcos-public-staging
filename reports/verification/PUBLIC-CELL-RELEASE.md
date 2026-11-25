@@ -1,4 +1,36 @@
-# Release Verification — Teamcell Lite v0.4 (teamcell-lite-v0.4.0-rc.7)
+# Release Verification — Teamcell Lite v0.4 (teamcell-lite-v0.4.0-rc.10)
+
+## Release candidate 10 — team roles (newest first)
+
+Release candidate 10 lets a team run a Cell without a global approver
+(ownership schema 0.2): a role holds any number of members, `team` gives every
+participant the mandate for routine work, two people are needed only for the
+classes a team lists in `four_eyes_classes`, an unresolved class or unstaffed
+role blocks only its own action (no escalation to a repo owner, founder, lead
+or requester), decided gates name the real human and the acting agent, and
+nobody can assign a role to themselves. The role table is kept once, in
+`.bcos/CELL-GOVERNANCE.yaml`; `TEAM-PROFILE.md` points to it. New in the kit:
+`scripts/cell-roles.py` (show, can-decide, add-member, end-member, sync,
+check, upgrade) and one shared "When does my agent ask?" answer in
+`AGENTS.md`, the README, the generated project instructions and (Plus)
+`ONBOARDING.md`. New installer tool: `scripts/teamcell-cell-upgrade.py`, the
+regular entry point for Cells installed from an earlier release, with
+`distribution/teamcell-lite/KIT-FILE-HISTORY.json`. Earlier one-owner Cells
+stay valid; the upgrade grants no additional right.
+
+Verified like candidate 9 from a fresh clone without credentials, with the
+candidate 9 suite carried forward unchanged except where the new contract
+deliberately changes an expectation (each such place is named in the
+harness), plus a new team-roles section: a fresh team-Cell install, routine
+delivery without further decisions, two members deciding alone, a third
+refused, four eyes, revocation for later decisions only, no self-assignment,
+and the upgrade of a candidate-9 single-person Cell including contradicting
+old files and a team-edited `AGENTS.md`. The dated result is recorded in the
+release evidence of the maintainer repository. Tested on macOS only, as
+before.
+
+## Earlier candidates
+
 
 This report records how the installable Teamcell Lite release candidate in
 this repository was verified before publication. It is distribution
@@ -44,7 +76,7 @@ result. See this file's own revision history for any later candidate.
 |---|---|
 | Installable kit (baseline + optional packages) | `distribution/teamcell-lite/bootstrap-kit/` |
 | Provenance, version, per-file hashes, kit tree hash | `distribution/teamcell-lite/SOURCE-MANIFEST.json` |
-| Installer tools | `scripts/teamcell-install-preview.py`, `teamcell-install-preflight.sh`, `bootstrap-team-cell.sh`, `resolve-cell-identity.py`, `generate-teamcell-installation-receipt.py`, `personalize-team-cell.sh` |
+| Installer tools | `scripts/teamcell-install-preview.py`, `teamcell-install-preflight.sh`, `bootstrap-team-cell.sh`, `resolve-cell-identity.py`, `generate-teamcell-installation-receipt.py`, `personalize-team-cell.sh`, `teamcell-cell-upgrade.py` (since candidate 10) |
 | Contracts | `docs/teamcell-install-semantics.md`, `docs/teamcell-gate-matrix.md`, `docs/project-instruction-inheritance.md`, `schemas/teamcell-*.schema.md` |
 | License texts and scope index | `LICENSE`, `LICENSES/MIT.txt`, `LICENSES/CC-BY-4.0.txt`; embedded copy at `distribution/teamcell-lite/bootstrap-kit/LICENSE` |
 | Gate matrix + its dependent schemas, embedded in the kit | `distribution/teamcell-lite/bootstrap-kit/docs/teamcell-gate-matrix.md`, `distribution/teamcell-lite/bootstrap-kit/schemas/{teamcell-governance-profile,teamcell-cell-ownership,completion-record}.schema.md` |

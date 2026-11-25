@@ -64,6 +64,19 @@ if [ -f "$gov_file" ]; then
       in_rb && $0 !~ /^  / && $0 != "" { in_rb = 0 }
       in_role && $0 !~ /^    / && $0 != "" { in_role = 0 }
     ' "$gov_file")
+    if [ -z "$resolved" ]; then
+      # Team roles (schema 0.2): roles.<role>.members. Only a role with
+      # exactly one member names a single owner; several members stay
+      # "unresolved" here (provenance only; it grants nothing).
+      resolved=$(awk -v role_key="  $owner_role:" '
+        $0 == "roles:" { in_r = 1; next }
+        in_r && index($0, role_key) == 1 { in_role = 1; next }
+        in_role && $0 ~ /^ *- *human_id:/ { n++; v = $0; sub(/^ *- *human_id:[	 ]*/, "", v); gsub(/^"|"$/, "", v) }
+        in_r && $0 !~ /^  / && $0 != "" { in_r = 0; in_role = 0 }
+        in_role && $0 ~ /^  [^ ]/ && index($0, role_key) != 1 { in_role = 0 }
+        END { if (n == 1) print v }
+      ' "$gov_file")
+    fi
     resolved=${resolved#human:}
     [ -n "$resolved" ] && [ "$resolved" != "null" ] && owner_id=$resolved
   fi

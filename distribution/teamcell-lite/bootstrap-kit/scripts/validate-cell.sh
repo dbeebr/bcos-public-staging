@@ -174,6 +174,8 @@ reports/verification/.gitkeep
 scripts/validate-cell.sh
 scripts/validate-completion.py
 scripts/render-instructions.py
+scripts/cell-roles.py
+templates/WHEN-YOUR-AGENT-ASKS.block.txt
 .bcos/CELL-PROFILE.yaml
 .bcos/CELL-GOVERNANCE.yaml.template
 docs/teamcell-gate-matrix.md
@@ -191,7 +193,9 @@ for relative_path in $required_files; do
 done
 
 tmp_files=${TMPDIR:-/tmp}/teamcell-lite-md-files.$$
-find "$ROOT" -type d -name '.source-cache' -prune -o -type f -name '*.md' -print > "$tmp_files"
+# .git is pruned: it holds no Cell content, and Git may remove loose-object
+# directories while find walks them (seen as a flaky abort right after a commit).
+find "$ROOT" -type d -name '.git' -prune -o -type d -name '.source-cache' -prune -o -type f -name '*.md' -print > "$tmp_files"
 
 while IFS= read -r markdown_file; do
   relative_path=${markdown_file#"$ROOT"/}
@@ -365,20 +369,31 @@ if [ -f "$ROOT/TEAM-PROFILE.md" ]; then
     fail "TEAM-PROFILE.md has participants without display_name"
   fi
 
-  owner_count=$(grep -c '^[	 ]*decision_authority:[	 ]*true' "$ROOT/TEAM-PROFILE.md" || true)
-  if [ "${owner_count:-0}" -eq 1 ]; then
-    pass "TEAM-PROFILE.md names exactly one participant with decision_authority: true"
+  if grep -q '^ownership_source:' "$ROOT/TEAM-PROFILE.md"; then
+    # Schema 0.2 (team roles): TEAM-PROFILE.md says who is on the Cell; who
+    # decides what is kept once in .bcos/CELL-GOVERNANCE.yaml. No global
+    # owner is required; legacy owner fields are a derived mirror checked by
+    # scripts/cell-roles.py check below.
+    team_roles_cell=true
+    pass "TEAM-PROFILE.md points to its one ownership source (schema 0.2 team roles; no single owner required)"
   else
-    fail "TEAM-PROFILE.md must name exactly one participant with decision_authority: true (found ${owner_count:-0})"
-  fi
-
-  for owner_field in decision_owner decision_owner_id decision_owner_display; do
-    if grep -q "^$owner_field:[	 ]*..*" "$ROOT/TEAM-PROFILE.md"; then
-      pass "TEAM-PROFILE.md carries $owner_field"
+    # Schema 0.1 (one human per role, kept in two places): unchanged rules.
+    team_roles_cell=false
+    owner_count=$(grep -c '^[	 ]*decision_authority:[	 ]*true' "$ROOT/TEAM-PROFILE.md" || true)
+    if [ "${owner_count:-0}" -eq 1 ]; then
+      pass "TEAM-PROFILE.md names exactly one participant with decision_authority: true"
     else
-      fail "TEAM-PROFILE.md missing or empty $owner_field"
+      fail "TEAM-PROFILE.md must name exactly one participant with decision_authority: true (found ${owner_count:-0})"
     fi
-  done
+
+    for owner_field in decision_owner decision_owner_id decision_owner_display; do
+      if grep -q "^$owner_field:[	 ]*..*" "$ROOT/TEAM-PROFILE.md"; then
+        pass "TEAM-PROFILE.md carries $owner_field"
+      else
+        fail "TEAM-PROFILE.md missing or empty $owner_field"
+      fi
+    done
+  fi
 
   if grep -q 'github:[	 ]*null' "$ROOT/TEAM-PROFILE.md"; then
     warn "TEAM-PROFILE.md keeps placeholder GitHub value(s) for at least one participant"
@@ -415,10 +430,74 @@ if [ -f "$governance_file" ]; then
       fail ".bcos/CELL-GOVERNANCE.yaml governance_profile '$profile_value' is outside the three-value enum (quick_build | operating_team | compliance_safety) and is not null"
       ;;
   esac
+  schema_value=$(sed -n 's/^schema_version:[	 ]*//p' "$governance_file" | sed -n '1p' | sed "s/[	 ]*\$//; s/^[\"']//; s/[\"']\$//")
+  if [ "$schema_value" = "0.2" ]; then
+    # Team roles (schema 0.2): roles with several members, team mandate,
+    # four eyes only where configured, attributable decisions, no
+    # self-assignment, TEAM-PROFILE.md mirror without a second copy.
+    if command -v python3 >/dev/null 2>&1; then
+      roles_output=$(PYTHONDONTWRITEBYTECODE=1 python3 "$SCRIPT_DIR/cell-roles.py" --root "$ROOT" check 2>&1) || true
+      roles_failures=0
+      while IFS= read -r roles_line; do
+        case "$roles_line" in
+          'FAIL: '*)
+            fail "${roles_line#FAIL: }"
+            roles_failures=$((roles_failures + 1))
+            ;;
+          'WARN: '*)
+            warn "${roles_line#WARN: }"
+            ;;
+          'REFUSED: '*|'Traceback'*)
+            fail "team roles check could not run: $roles_line"
+            roles_failures=$((roles_failures + 1))
+            ;;
+        esac
+      done <<EOF_ROLES
+$roles_output
+EOF_ROLES
+      if [ "$roles_failures" -eq 0 ]; then
+        pass "team roles are consistent ($(printf '%s\n' "$roles_output" | sed -n 's/^SUMMARY: //p'))"
+      fi
+    else
+      warn "python3 not available — skipped team role checks (scripts/cell-roles.py check)"
+    fi
+  else
+    if [ "${team_roles_cell:-false}" = "true" ]; then
+      fail "TEAM-PROFILE.md points to .bcos/CELL-GOVERNANCE.yaml as its ownership source but that file is schema '${schema_value:-unset}', not 0.2 (python3 scripts/cell-roles.py upgrade)"
+    else
+      pass ".bcos/CELL-GOVERNANCE.yaml is schema ${schema_value:-0.1} (one human per role; stays valid, upgrade with python3 scripts/cell-roles.py upgrade)"
+    fi
+  fi
 elif [ -f "$governance_template" ]; then
   pass ".bcos/CELL-GOVERNANCE.yaml not yet hydrated from .bcos/CELL-GOVERNANCE.yaml.template (valid pre-configuration state)"
 else
   fail ".bcos/CELL-GOVERNANCE.yaml is missing and no .bcos/CELL-GOVERNANCE.yaml.template is present to hydrate it from"
+fi
+
+# --- One answer to "when does my agent ask?" ---
+# templates/WHEN-YOUR-AGENT-ASKS.block.txt is the single source; AGENTS.md,
+# README.md and (Teamcell Plus) ONBOARDING.md carry it verbatim between the
+# teamcell:when-your-agent-asks markers, so rules, guide and onboarding say
+# the same, also after an upgrade. Cells installed before the block existed
+# have no source file and are not checked.
+asks_block="$ROOT/templates/WHEN-YOUR-AGENT-ASKS.block.txt"
+if [ -f "$asks_block" ]; then
+  for asks_file in AGENTS.md README.md ONBOARDING.md profiles/plus/ONBOARDING.md.template; do
+    [ -f "$ROOT/$asks_file" ] || continue
+    if ! grep -q '^<!-- teamcell:when-your-agent-asks:start -->$' "$ROOT/$asks_file"; then
+      fail "$asks_file lacks the shared 'When does my agent ask?' block (templates/WHEN-YOUR-AGENT-ASKS.block.txt)"
+      continue
+    fi
+    if awk '
+        /^<!-- teamcell:when-your-agent-asks:start -->$/ { f = 1; next }
+        /^<!-- teamcell:when-your-agent-asks:end -->$/ { f = 0 }
+        f
+      ' "$ROOT/$asks_file" | cmp -s - "$asks_block"; then
+      pass "$asks_file carries the shared 'When does my agent ask?' block verbatim"
+    else
+      fail "$asks_file's 'When does my agent ask?' block differs from templates/WHEN-YOUR-AGENT-ASKS.block.txt"
+    fi
+  done
 fi
 
 # --- Owner-drift tripwire: literal owner-default leakage ---
@@ -446,8 +525,10 @@ fi
 owner_role_bound=false
 governance_file="$ROOT/.bcos/CELL-GOVERNANCE.yaml"
 if [ -n "$owner_denylist_ids" ] && [ -f "$governance_file" ]; then
-  role_bindings_block=$(awk '/^role_bindings:/{f=1;next} /^[^ ]/{f=0} f' "$governance_file")
-  bound_human_ids=$(printf '%s\n' "$role_bindings_block" | sed -n 's/^[	 ]*human_id:[	 ]*//p' | sed 's/^"//; s/"[	 ]*$//; s/[	 ]*$//')
+  # schema 0.1 role_bindings and schema 0.2 roles.<role>.members both name
+  # bound humans as human_id lines.
+  role_bindings_block=$(awk '/^(role_bindings|roles):/{f=1;next} /^[^ ]/{f=0} f' "$governance_file")
+  bound_human_ids=$(printf '%s\n' "$role_bindings_block" | sed -n 's/^[	 ]*-\{0,1\}[	 ]*human_id:[	 ]*//p' | sed 's/^"//; s/"[	 ]*$//; s/[	 ]*$//')
   for denied_id in $owner_denylist_ids; do
     if printf '%s\n' "$bound_human_ids" | grep -Fxq "$denied_id"; then
       owner_role_bound=true

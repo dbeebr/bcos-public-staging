@@ -15,12 +15,16 @@ work/TEMPLATE.task.md): every template frontmatter field is present with a
 real value, the required sections (Objective, Procedures, Handoff, Start
 Prompt, Definition Of Done) are filled instead of copied from the template,
 no "OPEN:" marker or template placeholder is left, named procedures exist in
-the Procedure Index and work_status is open or in-progress. --fix fills only
-technical fields a fixed rule derives (constants, the ID from the file name,
-the created date from the ID, the title from the H1, the task's own path in
-the start prompt) and marks other missing fields "OPEN: ..."; it never
-invents content, identity, IDs or approvals. Exit 0 ready, 1 not ready (a
-draft, not executable), 2 usage.
+the Procedure Index and work_status is open or in-progress. An optional
+"## Gates And Authority" section is not required, but any "OPEN:" marker in it
+blocks as well. An "OPEN:" line in any other section does not block and is
+printed as a NOTE, so a READY result does not hide it; the Completion Record is
+left out. --fix fills only technical fields a fixed rule derives (constants, the
+ID from the file name, the created date from the ID, the title from the H1, the
+task's own path in the start prompt) and marks other missing fields
+"OPEN: ..."; it never invents content, identity, IDs or approvals. Exit 0 ready,
+1 not ready (a draft, not executable), 2 usage. Regression check:
+scripts/test-validate-completion-ready.py.
 
 Scope: every Markdown file under work/ with `bcos_type: task`, except
 templates (TEMPLATE*.md) and README.md. Rules (AGENTS.md "Completion"):
@@ -349,6 +353,11 @@ def check_item(root: Path, path: Path, git: bool, origin: bool,
 
 READY_WORK_STATUSES = ("open", "in-progress")
 READY_SECTIONS = ("Objective", "Procedures", "Handoff", "Start Prompt", "Definition Of Done")
+# Never required, so a task without it stays valid; where a planner wrote one,
+# an open operating decision in it must not read as cleared by a green check.
+READY_OPTIONAL_OPEN_SECTION_RE = re.compile(r"^Gates And Authority\b", re.IGNORECASE)
+# Closing evidence written after the work: nothing in it is open before the start.
+READY_NOTE_EXEMPT_SECTION_RE = re.compile(r"^Completion Record\b", re.IGNORECASE)
 TASK_ID_RE = re.compile(r"\b((?:TASK|WORK)-\d{8}-\d{3})\b")
 PROCEDURE_TOKEN_RE = re.compile(r"\b([A-Z][A-Z0-9]*(?:-[A-Z0-9]+)+)\b")
 COMMENT_RE = re.compile(r"<!--.*?-->", re.S)
@@ -615,6 +624,19 @@ def check_ready(root: Path, rel: str, fix: bool = False) -> Tuple[List[str], Lis
                     blocking.append(f"Procedures names {tokens[0]}, which is not in this Cell's Procedure Index — no invented or uninstalled procedure")
         if name == "Definition Of Done" and not re.search(r"^\s*[-*]\s+\[[ xX]\]", visible, re.M):
             blocking.append("section '## Definition Of Done' has no checklist item")
+
+    for name, content in sections.items():
+        if name in READY_SECTIONS or READY_NOTE_EXEMPT_SECTION_RE.match(name):
+            continue
+        is_blocking = READY_OPTIONAL_OPEN_SECTION_RE.match(name)
+        for line in COMMENT_RE.sub("", content).splitlines():
+            if not open_marker(line):
+                continue
+            if is_blocking:
+                blocking.append(f"section '## {name}' has an open item: {line.strip()}")
+            else:
+                notes.append(f"section '## {name}' has a non-blocking open item "
+                             f"(a decision the work depends on belongs in Gates And Authority): {line.strip()}")
 
     if id_placeholder and id_placeholder in new_body:
         count = new_body.count(id_placeholder)

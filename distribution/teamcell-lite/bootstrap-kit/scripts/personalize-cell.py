@@ -287,10 +287,42 @@ def derive_facts(root: Path, args: argparse.Namespace, renderer: Any,
               "cell_governance" if profile else "unresolved")
     owner_role = governance.get("cell_owner_role")
     bindings = governance.get("role_bindings") if isinstance(governance.get("role_bindings"), dict) else {}
+    if str(governance.get("schema_version")) == "0.2":
+        # Team roles (schema 0.2): roles.<role>.members, any number per role.
+        # Reduced to the same read view: a role counts as bound when it has an
+        # active member; several members are shown together. Nothing is bound
+        # or defaulted here, and a team Cell has no single owner to show.
+        bindings = {}
+        roles = governance.get("roles") if isinstance(governance.get("roles"), dict) else {}
+        on = _dt.date.today().isoformat()
+        for role_name, entry in roles.items():
+            active = []
+            for member in ((entry or {}).get("members") or []) if isinstance(entry, dict) else []:
+                if not isinstance(member, dict) or not member.get("human_id"):
+                    continue
+                since, until = str(member.get("since") or "")[:10], member.get("until")
+                if since and since <= on and (not until or on <= str(until)[:10]):
+                    active.append(member)
+            if active:
+                bindings[role_name] = {
+                    "human_id": ", ".join(str(m["human_id"]) for m in active),
+                    "display_name": ", ".join(str(m.get("display_name") or m["human_id"]) for m in active),
+                    "humans": [str(m["human_id"]) for m in active],
+                }
+            else:
+                bindings[role_name] = {"human_id": None, "display_name": None, "humans": []}
+        if not owner_role:
+            facts.set("bound_human_role", "none", "cell_governance")
+            facts.set("bound_human_id", "no single owner", "cell_governance")
+            facts.set("bound_human_display", "team Cell", "cell_governance")
     owner_binding = bindings.get(owner_role) if owner_role and isinstance(bindings, dict) else None
-    facts.set("bound_human_role", str(owner_role) if owner_role else None,
-              "cell_governance" if owner_role else "unresolved")
-    if isinstance(owner_binding, dict) and owner_binding.get("human_id"):
+    team_cell = str(governance.get("schema_version")) == "0.2" and not owner_role
+    if not team_cell:
+        facts.set("bound_human_role", str(owner_role) if owner_role else None,
+                  "cell_governance" if owner_role else "unresolved")
+    if team_cell:
+        pass
+    elif isinstance(owner_binding, dict) and owner_binding.get("human_id"):
         facts.set("bound_human_id", str(owner_binding["human_id"]), "cell_governance")
         facts.set("bound_human_display", str(owner_binding.get("display_name") or owner_binding["human_id"]),
                   "cell_governance")
@@ -303,7 +335,7 @@ def derive_facts(root: Path, args: argparse.Namespace, renderer: Any,
     decision_roles = governance.get("decision_owner_roles")
     if isinstance(decision_roles, dict):
         for value in decision_roles.values():
-            if value and str(value) != "unresolved" and str(value) not in referenced:
+            if value and str(value) not in ("unresolved", "team") and str(value) not in referenced:
                 referenced.append(str(value))
         facts.unresolved_roles = sorted(k for k, v in decision_roles.items() if not v or str(v) == "unresolved")
     for role in referenced:
@@ -311,8 +343,8 @@ def derive_facts(root: Path, args: argparse.Namespace, renderer: Any,
         if not (isinstance(binding, dict) and binding.get("human_id")):
             facts.unbound_roles.append(role)
     if isinstance(bindings, dict):
-        facts.bound_human_ids = sorted({str(b["human_id"]) for b in bindings.values()
-                                        if isinstance(b, dict) and b.get("human_id")})
+        facts.bound_human_ids = sorted({h for b in bindings.values() if isinstance(b, dict)
+                                        for h in (b.get("humans") or ([str(b["human_id"])] if b.get("human_id") else []))})
 
     # personal preferences: explicit, else what an earlier run recorded
     prev_personal = (((previous or {}).get("facts") or {}).get("personal")) or {}

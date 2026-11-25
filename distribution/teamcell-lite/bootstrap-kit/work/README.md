@@ -52,6 +52,13 @@ a draft until the planner or decision owner supplies them. Correcting
 technical fields inside the authorized write scope needs no extra human
 approval.
 
+The check blocks on an `OPEN:` line in Objective, Procedures, Handoff, Start
+Prompt, Definition Of Done and `## Gates And Authority`. That last section is
+optional and is the place for a decision the work depends on. An `OPEN:` line
+in another section does not block: a fact the executor settles at the start can
+stay in Context. The check prints such a line as a `NOTE:`, so a READY result
+does not hide it, and leaves out the Completion Record.
+
 Do not set `work_status: done` until validation and Git evidence are recorded.
 `./scripts/validate-cell.sh` (via `scripts/validate-completion.py`) fails a
 done item whose Completion Record is missing, still holds template

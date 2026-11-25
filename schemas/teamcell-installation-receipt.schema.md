@@ -63,6 +63,10 @@ governance:            # snapshot of .bcos/CELL-GOVERNANCE.yaml
   decision_owner_roles: { <all ten classes>: <role-slug> | unresolved }
   role_bindings:
     <role-slug>: { human_id: human:<id> | null, display_name: <name> | null }
+  # schema 0.2 (team roles) instead records schema_version: "0.2",
+  # roles.<role>.members[] (human_id, display_name, since, until, assigned_by,
+  # assigned_via), four_eyes_classes and delivery_targets exactly as written to
+  # .bcos/CELL-GOVERNANCE.yaml; decision_owner_roles values may also be `team`.
 
 installed_packages:
   - package_id: <package id from packages/PACKAGES.yaml>

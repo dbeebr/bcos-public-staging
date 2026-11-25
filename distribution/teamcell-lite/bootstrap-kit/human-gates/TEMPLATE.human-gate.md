@@ -8,11 +8,15 @@ status: draft
 gate_status: open
 requires_human_decision: true
 decision_class: <one of the ten canonical decision classes listed in .bcos/CELL-GOVERNANCE.yaml.template (see this Cell's own docs/teamcell-gate-matrix.md for which classes need a gate under the selected profile); example: budget_change>
-decision_owner_role: <role-slug bound in .bcos/CELL-GOVERNANCE.yaml's decision_owner_roles for decision_class above> | unresolved
-decision_owner_id: <human:id resolved via .bcos/CELL-GOVERNANCE.yaml role_bindings — null when the role is unbound or decision_owner_role is unresolved>
+decision_owner_role: <role-slug named in .bcos/CELL-GOVERNANCE.yaml's decision_owner_roles for decision_class above> | team | unresolved
+decision_owner_id: <human:id only when exactly one person holds that role — else null>
 decision_owner_display: "<display name, mirrors decision_owner_id>" | null
 reviewer_ids:
   - <human:id>
+decided_by: null
+decided_at: null
+acting_agent_id: null
+second_decided_by: null
 created: YYYY-MM-DD
 created_by: human-or-agent
 created_by_type: human | agent | system

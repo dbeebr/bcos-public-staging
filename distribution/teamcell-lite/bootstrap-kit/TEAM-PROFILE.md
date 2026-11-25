@@ -15,83 +15,54 @@ on_behalf_of_human_id: "human:{{CELL_OWNER_ID}}"
 agent_id: agent:codex
 agent_model: gpt-5
 agent_capability_class: local-worker
-decision_owner: "Team Lead"
-decision_owner_id: human:example-lead
-decision_owner_display: "Team Lead"
-cell_owner_role: lead
-decision_owner_roles:
-  routine_work: lead
-  material_scope_change: lead
-  priority_change: lead
-  budget_change: unresolved
-  customer_promise: lead
-  legal_privacy: legal_advisor
-  people_impacting: lead
-  irreversible_action: lead
-  security_change: unresolved
-  external_visibility: lead
-role_bindings:
-  lead:
-    human_id: human:example-lead
-    display_name: "Team Lead"
-    bound_at: 2026-07-14
-    bound_by: human:example-lead
-  legal_advisor:
-    human_id: null
-    display_name: null
-    bound_at: null
-    bound_by: null
+ownership_source: .bcos/CELL-GOVERNANCE.yaml
 participants:
   - human_id: human:example-lead
     display_name: Team Lead
     github: null
-    role: owner
-    decision_authority: true
+    role: member
   - human_id: human:example-contributor
     display_name: Contributor
     github: null
-    role: collaborator
-    decision_authority: false
+    role: member
 ---
 
 # Team Profile
 
 > **The named people below are the template's example team, not defaults.**
-> "Team Lead" and "Contributor" are clearly fictional generic roles, not real
-> people's names. When you create a cell from this template, replace every
-> participant with your own team. The rules that must survive the
-> replacement: stable `human:<id>` identifiers, exactly one participant with
-> `decision_authority: true`, matching `decision_owner_*` fields in the
-> frontmatter above, and a `role_bindings` entry for every role slug
-> referenced by `cell_owner_role` or `decision_owner_roles`. Never replace
-> the example with a fabricated name — an unbound role (`human_id: null`) or
-> an unresolved decision class (`unresolved`) is the correct state until a
-> real owner is known. See this Cell's own `schemas/teamcell-cell-ownership.schema.md`
-> and `schemas/teamcell-governance-profile.schema.md` for the full field contract.
+> "Team Lead" and "Contributor" are clearly fictional, not real people's
+> names. Replace every participant with your own team: stable `human:<id>`
+> identifiers, a `display_name` each, optional `github`, and `left_at:
+> YYYY-MM-DD` when someone leaves (the row stays, so earlier decisions remain
+> attributable). Never replace the example with a fabricated name.
+
+This file says **who is on the Cell**. **Who decides what** is kept once, in
+`.bcos/CELL-GOVERNANCE.yaml` (`ownership_source` above): role staffing with
+any number of members per role, the team mandate for routine work, the
+classes that need four eyes and the approved delivery targets. Show it with
+`python3 scripts/cell-roles.py show`. See `schemas/teamcell-cell-ownership.schema.md`.
+
+Three things stay separate here and grant nothing to each other: being on
+the Cell (this list), repository access on the Git host (read, write or admin,
+managed there), and a mandate to decide (a role in
+`.bcos/CELL-GOVERNANCE.yaml`).
 
 ## Team
 
 - Team name: To be confirmed.
 - Example members: Team Lead (`human:example-lead`) and Contributor
   (`human:example-contributor`) — replace with your team.
-- Decision owner: the participant with `decision_authority: true`, until
-  changed by an accepted decision. `cell_owner_role` (above) names the
-  generic role that participant holds; `role_bindings.<cell_owner_role>`
-  binds that role to their `human:<id>`.
-- `decision_owner_roles` lets a specific decision class (e.g. `legal_privacy`)
-  defer to a different role than the Cell's general owner, or stay explicitly
-  `unresolved` when no role has been chosen for it yet. This example shows
-  all three states at once: a bound default role (`lead`), a decision class
-  deferring to a named-but-unbound role (`legal_privacy` → `legal_advisor`),
-  and decision classes with no role chosen at all (`budget_change`,
-  `security_change`: `unresolved`).
+- Decisions: per decision class, as `.bcos/CELL-GOVERNANCE.yaml` names it —
+  a role (any active member decides alone), the whole team, or `unresolved`
+  (only that action waits). There is no global approver unless the team
+  names a default role (`cell_owner_role`).
 
 ## Participant Registry
 
-| Human ID | Display | GitHub | Role | Decision Authority |
-|---|---|---|---|---|
-| `human:example-lead` | Team Lead | `null` | owner | yes |
-| `human:example-contributor` | Contributor | `null` | collaborator | no |
+| Human ID | Display | GitHub | Role |
+|---|---|---|---|
+| `human:example-lead` | Team Lead | `null` | member |
+| `human:example-contributor` | Contributor | `null` | member |
 
 Use stable human IDs in work and gate frontmatter. Do not use email addresses
 as IDs. Record GitHub usernames separately when known.

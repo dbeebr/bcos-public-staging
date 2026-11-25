@@ -81,6 +81,11 @@ Packages: the baseline, plus optional `teamcell-plus-profile` and
 `team-capability-pack`.
 Step by step: [`docs/create-a-cell.md`](docs/create-a-cell.md) ("Install
 path").
+A team runs a Cell without a global approver: roles with several members, a
+team mandate for routine work and four eyes only where the team sets it
+(`python3 scripts/cell-roles.py show` inside the Cell). An existing Cell is
+upgraded with `python3 scripts/teamcell-cell-upgrade.py <cell>` (preview,
+then `--confirm`); see "Team roles" in the same guide.
 
 **Operational path** — read [`docs/create-a-cell.md`](docs/create-a-cell.md). It takes you from clone
 to a working Cell in your first hour: core surfaces, the three contracts
