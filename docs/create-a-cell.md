@@ -161,7 +161,20 @@ schema 0.2 without granting any additional right (a bound owner keeps exactly
 their classes; unresolved stays unresolved; contradicting old copies become
 unresolved), re-renders the generated instructions, writes
 `.installation/TEAMCELL-UPGRADE-<UTC>.yaml` and runs the Cell's validator. It
-commits nothing: review `git diff` in the Cell and commit it there.
+commits nothing: review `git diff` in the Cell and commit it there. The
+preview ends with a digest; confirm exactly that preview with
+`--confirm --confirmed-by "human:$MY_ID" --preview-digest <digest>`.
+
+### What came back from the runs
+
+When several agents work on task branches in parallel, ask the Cell instead
+of collecting chat reports: `python3 scripts/run-state.py --fetch` lists each
+work item as planned, in progress, result on a branch, integrated or stale,
+with ref and SHA, sibling conflicts, open gates and whether integration waits
+for a mandate. A result that is done on its branch is not yet on main. After
+integrating, `python3 scripts/run-state.py --fetch --write` refreshes
+`reports/state/RUN-STATE.md`, which ChatGPT or another connector app reads
+with the same facts (`playbooks/RUN-STATE.playbook.md` in the Cell).
 
 The rest of this page describes the manual path: building the same core tier
 by hand, which is also how to understand what the kit contains.

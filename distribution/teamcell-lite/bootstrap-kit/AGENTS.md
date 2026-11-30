@@ -166,7 +166,9 @@ teamcell-governed work:
    a prior session's output.
 3. Distinguish user-reported status from Git-verified status. Use wording such
    as "User reports X; Git verification pending" or "Git confirms X at commit
-   SHA `<sha>`."
+   SHA `<sha>`." A work item that is done on its task branch is a returned
+   result, not an integrated one; a branch name is no evidence. For status
+   across runs use `PLAYBOOK-RUN-STATE` (`python3 scripts/run-state.py`).
 4. Load only directly relevant files.
 5. Route the resulting next action into `work/`, `human-gates/`, `history/`,
    `playbooks/`, a skill/tool action, or explicit `none`.
@@ -397,6 +399,21 @@ include:
 
 Do not introduce `session_handoff_id` by default. Commit SHA plus the
 Completion Record is the minimal handoff anchor.
+
+### Run return and integration
+
+The Completion Record on the result branch is the run's return: no extra
+report for the human to collect. Before handing off, check sibling branches
+and dependencies (`python3 scripts/run-state.py --fetch --task <ID>`;
+optional frontmatter `depends_on: [TASK-…]`) and route a conflict or a
+needed decision into the work item's `Gates And Authority` or `human-gates/`,
+naming the other item and its owner role. Integrating into main is its own
+step under a commission by someone entitled for `routine_work` (see
+"Commissioned Delivery"); an `unresolved` class means the ready result
+waits and the missing role is named. After integrating, refresh the derived
+snapshot `reports/state/RUN-STATE.*` on main (`--fetch --write`); never write
+it on a result branch. It is not authoritative: work items, gates and
+records are.
 
 `./scripts/validate-cell.sh` enforces this through
 `scripts/validate-completion.py`: a done work item with a missing,

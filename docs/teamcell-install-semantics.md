@@ -165,6 +165,21 @@ It refuses a Cell with uncommitted changes and commits nothing. Exit codes:
 0 upgraded, 1 upgraded but the Cell's validator fails, 2 preview, 3 refused,
 64 usage.
 
+Since release candidate 11 the upgrade preview carries the mandatory preview
+items for this mode (`in_place_upgrade`): source repository and commit, kit
+version, target path and HEAD, governance profile and the full role table
+(also when the ownership schema stays 0.2), packages from the installation
+receipt, every file and section it adds or replaces, the refreshed Procedure
+Index and the rollback path. It ends with a preview digest;
+`--confirm --preview-digest <digest>` refuses when the plan no longer renders
+exactly that preview, and the upgrade record states whether the digest was
+pinned. Kit-owned sections inside a team file (`PROJECT.md` "Decision
+Authority", "Governance Profile") are replaced only when they equal an earlier
+kit version of that section; a team-changed section that still derives
+authority from `TEAM-PROFILE.md` is kept and listed for review, and the Cell's
+validator warns about it. Procedure files a Cell lacks
+(`playbooks/*.playbook.md`) are added and the Procedure Index is refreshed.
+
 ## Preflight
 
 After confirmation and before mutation, `scripts/teamcell-install-preflight.sh`

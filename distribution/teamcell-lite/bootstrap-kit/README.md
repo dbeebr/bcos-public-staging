@@ -38,6 +38,11 @@ run a Cell without a global approver: several members per role, a team
 mandate for routine work, four eyes only where configured, and decisions
 that name the real person. Cells with the earlier one-person-per-role
 configuration stay valid and upgrade with `python3 scripts/cell-roles.py upgrade`.
+Run state (rc.11) answers "what came back from the runs" from Git:
+`python3 scripts/run-state.py` reads main, the task branches and pull requests
+and says per work item whether its result is planned, on a branch, integrated
+or stale, with ref and SHA; ChatGPT and other connector apps read the same facts
+from `reports/state/RUN-STATE.md` (`playbooks/RUN-STATE.playbook.md`).
 
 ## Packages
 

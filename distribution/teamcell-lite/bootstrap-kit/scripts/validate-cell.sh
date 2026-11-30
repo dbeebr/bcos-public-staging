@@ -175,6 +175,7 @@ scripts/validate-cell.sh
 scripts/validate-completion.py
 scripts/render-instructions.py
 scripts/cell-roles.py
+scripts/run-state.py
 templates/WHEN-YOUR-AGENT-ASKS.block.txt
 .bcos/CELL-PROFILE.yaml
 .bcos/CELL-GOVERNANCE.yaml.template
@@ -182,6 +183,7 @@ docs/teamcell-gate-matrix.md
 schemas/teamcell-cell-ownership.schema.md
 schemas/teamcell-governance-profile.schema.md
 schemas/completion-record.schema.md
+schemas/teamcell-run-state.schema.md
 '
 
 for relative_path in $required_files; do
@@ -702,6 +704,40 @@ EOF_COMPLETION
   else
     warn "python3 not available — skipped work item completion checks (scripts/validate-completion.py)"
   fi
+fi
+
+# --- Run state snapshot and authority wording ---
+# scripts/run-state.py --check: a committed reports/state/RUN-STATE.json must
+# follow teamcell-run-state/1 (malformed fails, stale warns); PROJECT.md must
+# not keep the earlier kit wording that derived authority from TEAM-PROFILE.md
+# (warns). Without a snapshot only the wording is checked.
+if command -v python3 >/dev/null 2>&1; then
+  if [ -f "$ROOT/scripts/run-state.py" ]; then
+    state_output=$(PYTHONDONTWRITEBYTECODE=1 python3 "$ROOT/scripts/run-state.py" --root "$ROOT" --check 2>&1) || true
+    state_failures=0
+    while IFS= read -r state_line; do
+      case "$state_line" in
+        'FAIL: '*)
+          fail "${state_line#FAIL: }"
+          state_failures=$((state_failures + 1))
+          ;;
+        'WARN: '*)
+          warn "${state_line#WARN: }"
+          ;;
+        'Traceback'*)
+          fail "run state check could not run: $state_line"
+          state_failures=$((state_failures + 1))
+          ;;
+      esac
+    done <<EOF_STATE
+$state_output
+EOF_STATE
+    if [ "$state_failures" -eq 0 ]; then
+      pass "run state ($(printf '%s\n' "$state_output" | sed -n 's/^SUMMARY: //p'))"
+    fi
+  fi
+else
+  warn "python3 not available — skipped run state checks (scripts/run-state.py --check)"
 fi
 
 # --- Procedure Index, Cell profile and rendered instructions ---

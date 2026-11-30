@@ -59,7 +59,9 @@ reusable procedures in `playbooks/`. Use `playbooks/AGENT-ROUTING.playbook.md`
 when placement is not obvious. Before executing a work item, run
 `python3 scripts/validate-completion.py --ready <path>`: fix only what `--fix`
 derives by rule, and stop on open content, identity, IDs or approvals
-instead of guessing them.
+instead of guessing them. A work item done on its task branch is a returned
+result, not an integrated one; for status across runs and before a handoff
+use `python3 scripts/run-state.py` (`playbooks/RUN-STATE.playbook.md`).
 
 Run `./scripts/validate-cell.sh` and `git diff --check` before reporting work.
 A failure that existed before your change is known, not fixed: compare with

@@ -59,6 +59,14 @@ in another section does not block: a fact the executor settles at the start can
 stay in Context. The check prints such a line as a `NOTE:`, so a READY result
 does not hide it, and leaves out the Completion Record.
 
+Returned, integrated, accepted are three facts. A run returns through its
+work item and Completion Record on its task branch; it is integrated once
+main carries it; it is accepted only as far as `status` and decided gates
+say. `python3 scripts/run-state.py` shows all three across branches and pull
+requests with ref and SHA (contract `schemas/teamcell-run-state.schema.md`).
+A work item may name what it builds on with the optional frontmatter line
+`depends_on: [TASK-YYYYMMDD-NNN]`; the format check does not require it.
+
 Do not set `work_status: done` until validation and Git evidence are recorded.
 `./scripts/validate-cell.sh` (via `scripts/validate-completion.py`) fails a
 done item whose Completion Record is missing, still holds template

@@ -1,6 +1,38 @@
-# Release Verification — Teamcell Lite v0.4 (teamcell-lite-v0.4.0-rc.10)
+# Release Verification — Teamcell Lite v0.4 (teamcell-lite-v0.4.0-rc.11)
 
-## Release candidate 10 — team roles (newest first)
+## Release candidate 11 — run state (newest first)
+
+Release candidate 11 answers "what came back from the runs" from Git. A new
+kit tool, `scripts/run-state.py`, reads main, the task branches and (when the
+GitHub CLI is available) the pull requests and says per work item whether its
+result is planned, in progress, on a branch, waiting for review, integrated,
+stale, missing evidence or contradicted — with ref and SHA for every claim, a
+branch name never counting as evidence. Merge, squash and rebase
+integrations are recognized; sibling branches that touch the same paths are
+checked for conflicts; optional `depends_on` orders an integration hint; an
+unresolved integration mandate is named, never routed to someone else. A
+committed, derived snapshot `reports/state/RUN-STATE.{json,md}` gives
+connector apps (ChatGPT and others) the same facts, with its anchor commit
+and a freshness rule; the new procedure `playbooks/RUN-STATE.playbook.md`
+describes the read path and the handoff check. The contract is
+`schemas/teamcell-run-state.schema.md`. The upgrade preview now carries
+source and commit, mode, target HEAD, profile, the full role table, packages,
+files and kit-owned sections and ends with a digest that the confirmation can
+pin; an earlier kit wording of `PROJECT.md` "Decision Authority" that still
+named `TEAM-PROFILE.md` as the source of authority is replaced when unchanged
+and flagged when a team edited it.
+
+Verified like candidate 10 from a fresh clone without credentials, with the
+candidate 10 suite carried forward unchanged except where the new contract
+deliberately changes an expectation (each such place is named in the
+harness), plus a new run-state section: a fresh candidate-11 Cell, the
+parallel-run fixtures from inside that Cell, and the upgrade of a candidate-10
+team Cell with an earlier authority section, a team-owned file, a team-edited
+kit script, a wrong and a correct preview digest, unchanged rights, rollback
+before and after commit and a second, idempotent run. Tested on macOS only,
+as before.
+
+## Release candidate 10 — team roles
 
 Release candidate 10 lets a team run a Cell without a global approver
 (ownership schema 0.2): a role holds any number of members, `team` gives every

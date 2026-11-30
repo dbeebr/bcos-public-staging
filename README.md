@@ -85,7 +85,9 @@ A team runs a Cell without a global approver: roles with several members, a
 team mandate for routine work and four eyes only where the team sets it
 (`python3 scripts/cell-roles.py show` inside the Cell). An existing Cell is
 upgraded with `python3 scripts/teamcell-cell-upgrade.py <cell>` (preview,
-then `--confirm`); see "Team roles" in the same guide.
+then `--confirm`); see "Team roles" in the same guide. What parallel runs
+returned, what is integrated and what waits: `python3 scripts/run-state.py`
+inside the Cell ("What came back from the runs").
 
 **Operational path** — read [`docs/create-a-cell.md`](docs/create-a-cell.md). It takes you from clone
 to a working Cell in your first hour: core surfaces, the three contracts
