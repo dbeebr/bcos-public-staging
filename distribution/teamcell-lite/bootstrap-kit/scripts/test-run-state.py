@@ -369,6 +369,14 @@ def main() -> int:
         expect("malformed pull request data is a named gap, not a crash", any(g["what"] == "pull requests" for g in s7["completeness"]["gaps"]))
         prs4[0]["headRefOid"] = None; f4.write_text(json.dumps(prs4), encoding="utf-8")
         expect("a pull request without head SHA does not crash", run_of(state(repo4, "--prs-json", str(f4)), T[1])["state"] == "integrated")
+        # a planning branch that added an open work item and was merged with a merge commit carries it (no named_only)
+        git(repo4, "checkout", "-q", "-b", "plan/TASK-20260101-009-merged-plan", "main")
+        write(repo4, P[9], task(T[9])); commit(repo4, "plan 009")
+        git(repo4, "checkout", "-q", "main"); git(repo4, "merge", "-q", "--no-ff", "-m", "merge plan 009", "plan/TASK-20260101-009-merged-plan")
+        push(repo4, "main", "plan/TASK-20260101-009-merged-plan"); git(repo4, "fetch", "-q", "origin")
+        r9 = run_of(state(repo4, "--prs", "none"), T[9])
+        expect("a merged planning branch that added the item is not 'named_only'", r9["state"] == "planned"
+               and "named_only" not in codes(r9) and r9["branches"] and r9["branches"][0]["changes_work_item"], str(codes(r9)))
         expect("the snapshot lists every branch head for freshness", set(s6["anchor"]["branch_heads"]) >= {"task/TASK-20260101-002-reuse", "task/TASK-20260101-004-rename"})
 
         # no origin at all

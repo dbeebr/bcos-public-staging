@@ -1,7 +1,7 @@
 {
   "schema_version": "1",
   "product": "BCOS Teamcell Lite",
-  "version_label": "teamcell-lite-v0.4.0-rc.11",
+  "version_label": "teamcell-lite-v0.4.0-rc.11.1",
   "validated_install_modes": [
     "new_from_template"
   ],
@@ -12,7 +12,7 @@
   ],
   "kit": {
     "path": "distribution/teamcell-lite/bootstrap-kit",
-    "tree_sha256": "2aaad72998306ecad8768438ff7fa8599c0aa9e5492d42363a7507bae76120bf",
+    "tree_sha256": "722564ae9e302670958c3c9ab86b2cc4442e28dcecff26d950bed35a54b0240f",
     "tree_sha256_algorithm": "sha256 over sorted '<relative-path>\\0<sha256-of-file>\\n' lines (scripts/teamcell-install-preview.py kit_tree_sha256)",
     "file_count": 67,
     "files": [
@@ -214,7 +214,7 @@
       },
       {
         "path": "scripts/run-state.py",
-        "sha256": "363e8561a8ca6ad2db140ce5324dc2d31e8e3ce97605e2e721fe4425362ef5b5"
+        "sha256": "a5426c7412429307297713c2c2f4c72906c2a54ed40c7e15fc5b3d2f8636c0aa"
       },
       {
         "path": "scripts/start-cell.sh",
@@ -222,7 +222,7 @@
       },
       {
         "path": "scripts/test-run-state.py",
-        "sha256": "b5c4e35897c9f8864d790c4226d98269815f21515821061b7b7ef47cc062e0a7"
+        "sha256": "e6b4a0b3f59dba038186358064cb9e75e58d312eb7d356d9f4a7e41412fec6af"
       },
       {
         "path": "scripts/test-validate-completion-ready.py",
@@ -289,11 +289,11 @@
   "upstream": {
     "template": {
       "label": "canonical Teamcell Lite template (private upstream, not publicly accessible)",
-      "commit_sha": "62e7799df77990dd9a53299651be768ebc88d247"
+      "commit_sha": "9bddeed23c9a835d7d2fc05a3f3ffcdfd38538e2"
     },
     "tools": {
       "label": "BCOS operator repository (private upstream, not publicly accessible)",
-      "commit_sha": "a2d7cddcbd5ae118eda02e3a86ab5620a4fa2223",
+      "commit_sha": "4bcb75bad76b13a49c67817ada4c5c4d57291548",
       "files": {
         "scripts/teamcell-install-preview.py": {
           "git_blob_sha": "9c991312754a1e977ff807a05f22fcde33d4e02a",

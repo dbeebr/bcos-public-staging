@@ -316,6 +316,8 @@
   "scripts/run-state.py": [
    "05b7d3e180b9ea492d8cc9ffac31b49732583e8b0ba5ab79ec7795eeaa68c96f",
    "363e8561a8ca6ad2db140ce5324dc2d31e8e3ce97605e2e721fe4425362ef5b5",
+   "737524e2ccbbb472928d5eaee3847a97e1b1f130cbf4a32bd8378baa65f102d9",
+   "a5426c7412429307297713c2c2f4c72906c2a54ed40c7e15fc5b3d2f8636c0aa",
    "e947767f51991e36195e3713bee70f6d10ae642e438d7a68a24581337067c3e1"
   ],
   "scripts/start-cell.sh": [
@@ -331,7 +333,8 @@
   "scripts/test-run-state.py": [
    "b5c4e35897c9f8864d790c4226d98269815f21515821061b7b7ef47cc062e0a7",
    "c163f747d1b510932f15dc43c1d2c370e83cb3de22468620ba0e8232f88bd102",
-   "d15294b0e1443f046377388e15bf8d79fcaac354e556214076b1a066c7bc0d7f"
+   "d15294b0e1443f046377388e15bf8d79fcaac354e556214076b1a066c7bc0d7f",
+   "e6b4a0b3f59dba038186358064cb9e75e58d312eb7d356d9f4a7e41412fec6af"
   ],
   "scripts/test-validate-completion-ready.py": [
    "1cdbc68dff431becf51ac6510c39cf5bb6cf0e99c030ccabbf37a7005e53ee7c",
@@ -461,5 +464,5 @@
   }
  },
  "sections_rule": "sha256 of every version of each kit-owned section (from its '## ' heading to the next) of a team file",
- "template_head": "62e7799df77990dd9a53299651be768ebc88d247"
+ "template_head": "9bddeed23c9a835d7d2fc05a3f3ffcdfd38538e2"
 }

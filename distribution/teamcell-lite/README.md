@@ -1,6 +1,6 @@
 # Teamcell Lite distribution
 
-`bootstrap-kit/` is the installable Teamcell Lite v0.4 template (release candidate 11, run state): the complete
+`bootstrap-kit/` is the installable Teamcell Lite v0.4 template (release candidate 11.1, run state): the complete
 baseline Cell plus the source material of the two optional packages under
 `bootstrap-kit/profiles/plus/` (installed only when selected, never copied
 into a Cell as `profiles/`).

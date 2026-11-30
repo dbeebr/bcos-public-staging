@@ -1,6 +1,20 @@
-# Release Verification — Teamcell Lite v0.4 (teamcell-lite-v0.4.0-rc.11)
+# Release Verification — Teamcell Lite v0.4 (teamcell-lite-v0.4.0-rc.11.1)
 
-## Release candidate 11 — run state (newest first)
+## Release candidate 11.1 — run state, corrective (newest first)
+
+Release candidate 11.1 corrects two defects of candidate 11 found when the first
+Cell used it. `scripts/run-state.py --write` wrote `reports/state/RUN-STATE.md`
+without frontmatter, so committing the snapshot as documented made the Cell's
+own validator fail; the Markdown now starts with a frontmatter block (a
+system-generated report, not authoritative). A branch merged with a merge
+commit is now credited with the work items it introduced, instead of being
+listed as carrying the ID only in its name. Nothing else changes. Verified like
+candidate 11 from a fresh clone without credentials, with one new check: a
+committed snapshot (JSON and Markdown) keeps a freshly installed Cell valid.
+Cells on candidate 11 upgrade with `scripts/teamcell-cell-upgrade.py` (preview,
+then `--confirm` with the preview digest).
+
+## Release candidate 11 — run state
 
 Release candidate 11 answers "what came back from the runs" from Git. A new
 kit tool, `scripts/run-state.py`, reads main, the task branches and (when the
