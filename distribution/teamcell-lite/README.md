@@ -1,6 +1,6 @@
 # Teamcell Lite distribution
 
-`bootstrap-kit/` is the installable Teamcell Lite v0.4 template (release candidate 11.1, run state): the complete
+`bootstrap-kit/` is the installable Teamcell Lite v0.4 template (release candidate 12, light team rules): the complete
 baseline Cell plus the source material of the two optional packages under
 `bootstrap-kit/profiles/plus/` (installed only when selected, never copied
 into a Cell as `profiles/`).
@@ -17,7 +17,10 @@ such as `PROJECT.md` "Decision Authority"; the upgrade replaces only files and
 sections a Cell still carries unchanged and keeps everything a team edited.
 The preview names source and commit, mode, target HEAD, profile, the full role
 table, packages, files and sections, and ends with a digest;
-`--confirm --preview-digest <digest>` applies exactly that preview.
+`--confirm --preview-digest <digest>` applies exactly that preview. The
+source of an upgrade is named by `SOURCE-MANIFEST.json` (version label and
+upstream commits); a checkout without that file must be named with
+`--source-label`.
 
 `SOURCE-MANIFEST.json` records where the kit and the installer tools came
 from, the release `version_label`, every kit file's sha256 and the kit's tree

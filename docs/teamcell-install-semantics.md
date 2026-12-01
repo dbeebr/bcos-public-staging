@@ -180,6 +180,30 @@ authority from `TEAM-PROFILE.md` is kept and listed for review, and the Cell's
 validator warns about it. Procedure files a Cell lacks
 (`playbooks/*.playbook.md`) are added and the Procedure Index is refreshed.
 
+Since release candidate 12 the preview names its source from the
+distribution itself (`distribution/teamcell-lite/SOURCE-MANIFEST.json`:
+version label and upstream commits); a checkout without that manifest must
+pass `--source-label`, and a different source gives a different digest. The
+digest covers every path the upgrade writes, including the refreshed
+Procedure Index and regenerated instructions. The upgrade never applies a
+governance template: unresolved classes stay unresolved, and the preview
+mentions the light shape only where the Cell's own people could found it with
+`scripts/cell-roles.py apply-template`.
+
+A new Cell can be founded on the light shape of the team rules (every
+decision alone or jointly) at install time: `--governance-template duo` (two
+or more people; the first two `--participant` humans are the founders) or
+`--governance-template solo` (exactly one person), with `new_from_template`
+only. The preview names the template, the topics decided alone and jointly,
+the founders and the founding gate; the confirmed install founds the Cell
+through the kit's own `cell-roles.py apply-template`, and the receipt records
+the template. `--confirmed-by` must be one of the founders, never an agent.
+The choice is always explicit: it is never inferred from `--instruction`, it
+cannot be combined with `--owner-role`, `--role-member`, `--bind-role`,
+`--four-eyes` or `--cell-owner-role`, and without the flag the install is
+unchanged. Not supported yet: switching a duo Cell back to solo after someone
+leaves.
+
 ## Preflight
 
 After confirmation and before mutation, `scripts/teamcell-install-preflight.sh`

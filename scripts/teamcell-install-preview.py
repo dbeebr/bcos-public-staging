@@ -719,6 +719,77 @@ def governance_file_payload(governance: Dict[str, Any]) -> Dict[str, Any]:
     return {k: v for k, v in governance.items() if not k.startswith("_")}
 
 
+GOVERNANCE_TEMPLATES = ("duo", "solo")
+FIXED_RULE_CLASS = "people_impacting"
+
+
+def apply_governance_template(args: argparse.Namespace, governance: Dict[str, Any], mode: str, kit_root: Path) -> None:
+    """--governance-template duo|solo: found a new Cell on the light shape (every decision alone or jointly),
+    from the kit's own templates/governance/ file. Only on the explicit flag, never inferred from an instruction.
+    The Cell is founded by the kit's `cell-roles.py apply-template`, so one implementation writes the rules and
+    the founding gate; this function only resolves what the preview shows and what the result must equal."""
+    name = getattr(args, "governance_template", None)
+    if not name:
+        return
+    if mode != "new_from_template":
+        raise InstallRefused(
+            "--governance-template founds a new Cell and is only valid with --mode new_from_template.\n"
+            "An existing Cell opts in itself: python3 scripts/cell-roles.py apply-template "
+            f"{name} --confirmed-by human:<id> (preview first). Nothing was written."
+        )
+    if args.owner_role or args.role_member or args.bind_role or args.four_eyes or args.cell_owner_role:
+        raise InstallRefused(
+            f"--governance-template {name} sets who decides (every class belongs to the team, alone or jointly).\n"
+            "Do not combine it with --owner-role, --role-member, --bind-role, --four-eyes or --cell-owner-role. "
+            "Nothing was written."
+        )
+    path = kit_root / "templates" / "governance" / f"{name}.CELL-GOVERNANCE.yaml"
+    if not path.is_file():
+        raise InstallRefused(
+            f"This kit carries no governance template '{name}' ({path}); it predates the light shape. Nothing was written."
+        )
+    template = load_kit_roles(kit_root).parse_yaml(path.read_text(encoding="utf-8"))
+    owners = template.get("decision_owner_roles") or {}
+    joint = [str(c) for c in (template.get("four_eyes_classes") or [])]
+    if set(owners) != set(DECISION_CLASSES) or any(v != "team" for v in owners.values()) or any(c not in DECISION_CLASSES for c in joint):
+        raise InstallRefused(f"{path} is not a light template (ten classes owned by team). Nothing was written.")
+    humans: List[Tuple[str, str]] = []
+    for human_id, display in governance.get("_participants") or []:
+        if human_id not in [h for h, _ in humans]:
+            humans.append((human_id, display or human_id))
+    if name == "duo" and len(humans) < 2:
+        raise InstallRefused(
+            "--governance-template duo needs two named human participants as founders:\n"
+            "pass --participant human:<id>:<Display Name> twice (the first two are the founders). Nothing was written."
+        )
+    if name == "solo" and len(humans) != 1:
+        raise InstallRefused(
+            f"--governance-template solo is for a Cell with exactly one named human participant ({len(humans)} given):\n"
+            "pass --participant human:<id>:<Display Name> once; with two or more people use duo. Nothing was written."
+        )
+    founders = humans[:2] if name == "duo" else humans[:1]
+    if args.confirm and args.confirmed_by not in [h for h, _ in founders]:
+        raise InstallRefused(
+            "The rules of a Cell are founded by its humans: --confirmed-by must be one of the founders ("
+            + ", ".join(h for h, _ in founders) + "). An agent never founds rules. Nothing was written."
+        )
+    governance["_template"] = {
+        "name": name,
+        "founders": [{"human_id": h, "display_name": d} for h, d in founders],
+        "four_eyes_classes": joint,
+        "founding_gate": f"human-gates/GATE-{today().replace('-', '')}-001-team-rules-{name}.md",
+    }
+    governance["cell_owner_role"] = None
+    governance["decision_owner_roles"] = {cls: "team" for cls in DECISION_CLASSES}
+    governance["four_eyes_classes"] = joint
+
+
+def governance_template_record(governance: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    """What the manifest and the receipt record about a founding template (None: no template was asked for)."""
+    template = governance.get("_template")
+    return dict(template) if template else None
+
+
 def load_kit_roles(kit_root: Path) -> Any:
     """The kit's own scripts/cell-roles.py renders .bcos/CELL-GOVERNANCE.yaml,
     so the installer writes exactly the format the Cell's validator reads."""
@@ -1046,6 +1117,7 @@ def build_context(args: argparse.Namespace, repo_root: Path) -> PreviewContext:
         )
 
     governance = build_governance_block(args)
+    apply_governance_template(args, governance, mode, resolve_kit_root(repo_root, args.variant))
 
     installed_packages = [
         {
@@ -1132,6 +1204,8 @@ def build_context(args: argparse.Namespace, repo_root: Path) -> PreviewContext:
         else:
             ctx.files_created_preview = [] if not kit_root.exists() else list_files(kit_root)
         ctx.files_created_preview.append(".bcos/CELL-GOVERNANCE.yaml")
+        if governance.get("_template"):
+            ctx.files_created_preview.append(governance["_template"]["founding_gate"])
         ctx.personalization = plan_personalization(
             ctx, kit_root, any(pkg["package_id"] == "teamcell-plus-profile" for pkg in ctx.installed_packages)
         )
@@ -1235,6 +1309,21 @@ def render_governance_lines(governance: Dict[str, Any]) -> List[str]:
     extra = governance.get("_participants") or []
     if extra:
         lines.append("  participants without a role: " + ", ".join(h for h, _ in extra))
+    template = governance.get("_template")
+    if template:
+        joint = template["four_eyes_classes"]
+        alone = [cls for cls in DECISION_CLASSES if cls not in joint]
+        lines.append(f"  governance template: {template['name']} (explicit --governance-template; the light shape: every "
+                     "decision alone or jointly, role table schema 0.2 unchanged)")
+        lines.append("    alone - one team member decides: " + (", ".join(alone) or "none"))
+        lines.append("    joint - two different team members consent: " + (", ".join(joint) or "none"))
+        if FIXED_RULE_CLASS in joint:
+            lines.append(f"    {FIXED_RULE_CLASS} (team and rules) is joint and fixed: the rule commands never change it")
+        lines.append("    founders: " + ", ".join(f"{f['human_id']} ({f['display_name']})" for f in template["founders"]))
+        lines.append(f"    founding record: {template['founding_gate']} - an accepted {FIXED_RULE_CLASS} gate naming "
+                     + ("both founders" if len(template["founders"]) == 2 else "the founder")
+                     + ", written by the Cell's own scripts/cell-roles.py apply-template")
+        lines.append("    later changes: scripts/cell-roles.py propose-rule, approved by a second, different team member")
     return lines
 
 
@@ -1349,6 +1438,7 @@ def render_preview_json(ctx: PreviewContext) -> Dict[str, Any]:
             "path": str(ctx.target),
         },
         "governance": governance_file_payload(ctx.governance),
+        "governance_template": governance_template_record(ctx.governance),
         "installed_packages": ctx.installed_packages,
         "personalization": ctx.personalization,
         "files": {
@@ -1606,6 +1696,37 @@ def capture_pre_install_head(target: Path) -> Optional[str]:
     return sha
 
 
+def found_with_governance_template(ctx: PreviewContext) -> None:
+    """Write the Cell as it is before its founding (every class unresolved, its people registered), then let the
+    Cell's own scripts/cell-roles.py apply the template: it writes the rules and the founding gate. The result
+    must equal what the preview showed, byte for byte."""
+    template = ctx.governance["_template"]
+    kit_root = resolve_kit_root(ctx.repo_root, ctx.args.variant)
+    final = governance_file_payload(ctx.governance)
+    before = dict(final)
+    before["decision_owner_roles"] = {cls: "unresolved" for cls in DECISION_CLASSES}
+    before["four_eyes_classes"] = []
+    write_governance_file_if_absent(ctx.target, before, kit_root)
+    sync_team_profile(ctx.target, ctx.governance, confirmed_by=ctx.args.confirmed_by)
+    founders = [f["human_id"] for f in template["founders"]]
+    second = [h for h in founders if h != ctx.args.confirmed_by]
+    cmd = [sys.executable or "python3", str(ctx.target / "scripts" / "cell-roles.py"), "--root", str(ctx.target),
+           "apply-template", template["name"], "--confirmed-by", str(ctx.args.confirmed_by)]
+    if second:
+        cmd += ["--second", second[0]]
+    cmd += ["--on", today(), "--confirm"]
+    result = subprocess.run(cmd, capture_output=True, text=True)
+    if result.returncode != 0:
+        raise MutationFailed(f"cell-roles.py apply-template {template['name']} failed (exit {result.returncode}):\n"
+                             f"{result.stdout}\n{result.stderr}")
+    written = (ctx.target / ".bcos" / "CELL-GOVERNANCE.yaml").read_text(encoding="utf-8")
+    expected = load_kit_roles(kit_root).dump_governance(final)
+    if written != expected:
+        raise MutationFailed("the founded .bcos/CELL-GOVERNANCE.yaml differs from the confirmed preview")
+    if not (ctx.target / template["founding_gate"]).is_file():
+        raise MutationFailed(f"the founding gate {template['founding_gate']} was not written")
+
+
 def mutate_new_from_template(ctx: PreviewContext) -> MutationResult:
     bootstrap = ctx.repo_root / "scripts" / "bootstrap-team-cell.sh"
     if not bootstrap.exists():
@@ -1649,8 +1770,11 @@ def mutate_new_from_template(ctx: PreviewContext) -> MutationResult:
                 dest = ctx.target / target_rel
                 dest.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(src, dest)
-    write_governance_file_if_absent(ctx.target, ctx.governance, resolve_kit_root(ctx.repo_root, ctx.args.variant))
-    sync_team_profile(ctx.target, ctx.governance, confirmed_by=ctx.args.confirmed_by)
+    if ctx.governance.get("_template"):
+        found_with_governance_template(ctx)
+    else:
+        write_governance_file_if_absent(ctx.target, ctx.governance, resolve_kit_root(ctx.repo_root, ctx.args.variant))
+        sync_team_profile(ctx.target, ctx.governance, confirmed_by=ctx.args.confirmed_by)
     # Mandatory personalization runs last: it reads the just-written governance
     # file and the installed procedures, so its facts are the Cell's own.
     personalization = run_personalization(ctx) if ctx.personalization.get("applicable") else None
@@ -1943,6 +2067,7 @@ def write_manifest(ctx: PreviewContext, mutation: MutationResult) -> Path:
         },
         "target": {"repository": ctx.args.target_repo, "path": str(ctx.target)},
         "governance": governance_file_payload(ctx.governance),
+        "governance_template": governance_template_record(ctx.governance),
         "installed_packages": ctx.installed_packages,
         "personalization": personalization_manifest_block(ctx, mutation),
         "files": {"created": mutation.created, "changed": mutation.changed},
@@ -1992,6 +2117,15 @@ def parse_args(argv: Sequence[str]) -> argparse.Namespace:
     p.add_argument("--role-member", action="append", default=[], help="ROLE=HUMAN_ID[:DISPLAY_NAME], may repeat; several members per role allowed (team roles, schema 0.2)")
     p.add_argument("--participant", action="append", default=[], help="HUMAN_ID[:DISPLAY_NAME] on the Cell without a role, may repeat")
     p.add_argument("--four-eyes", action="append", default=[], help="decision CLASS that needs two different entitled people, may repeat (default: none)")
+    p.add_argument("--governance-template", choices=GOVERNANCE_TEMPLATES, default=None,
+                   help="new_from_template only: a released install choice that founds the Cell on the light shape "
+                        "of the team rules (every decision alone or jointly) from the kit's templates/governance/ "
+                        "file - duo for two or more people, solo for one. duo needs two --participant humans (the "
+                        "first two are the founders), solo exactly one; --confirmed-by must be a founder. Always "
+                        "explicit: never inferred from --instruction, not combined with --owner-role, --role-member, "
+                        "--bind-role, --four-eyes or --cell-owner-role; without this flag the install is unchanged "
+                        "(classes stay unresolved unless --owner-role names them). Not supported yet: switching a duo "
+                        "Cell back to solo after someone leaves")
     p.add_argument("--delivery-target", action="append", default=[], help="ID|RELEASE_PATH|AUDIENCE of an established, approved delivery target, may repeat")
     p.add_argument("--package", action="append", default=[], help="PACKAGE_ID=REPO@REF, may repeat")
     p.add_argument(

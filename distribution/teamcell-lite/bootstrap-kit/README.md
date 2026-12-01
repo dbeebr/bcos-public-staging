@@ -71,6 +71,10 @@ records which packages this Cell actually received.
    `unresolved` where nobody is chosen yet. The installer writes that file;
    without the installer, copy it from `.bcos/CELL-GOVERNANCE.yaml.template`.
    `python3 scripts/cell-roles.py show` lists who may decide each class.
+   A small team can run on the simplest rule instead: every decision is taken
+   alone or jointly (`python3 scripts/cell-roles.py rules`; founding rules
+   with `apply-template duo|solo`, changes with `propose-rule` and a second
+   person's `approve-rule`).
 5. Add raw input to `inbox/INBOX.md`.
 6. Give your agent its first work order, or create it as
    `work/TASK-YYYYMMDD-NNN-<slug>.md` from `work/TEMPLATE.task.md`. It is

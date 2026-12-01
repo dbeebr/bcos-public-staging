@@ -1,7 +1,7 @@
 {
   "schema_version": "1",
   "product": "BCOS Teamcell Lite",
-  "version_label": "teamcell-lite-v0.4.0-rc.11.1",
+  "version_label": "teamcell-lite-v0.4.0-rc.12",
   "validated_install_modes": [
     "new_from_template"
   ],
@@ -12,13 +12,13 @@
   ],
   "kit": {
     "path": "distribution/teamcell-lite/bootstrap-kit",
-    "tree_sha256": "722564ae9e302670958c3c9ab86b2cc4442e28dcecff26d950bed35a54b0240f",
+    "tree_sha256": "3c148d93f2c8be7abca5ab6d7447dc9f88554c17d481831585c6a35e8defdd93",
     "tree_sha256_algorithm": "sha256 over sorted '<relative-path>\\0<sha256-of-file>\\n' lines (scripts/teamcell-install-preview.py kit_tree_sha256)",
-    "file_count": 67,
+    "file_count": 73,
     "files": [
       {
         "path": ".bcos/CELL-GOVERNANCE.yaml.template",
-        "sha256": "37038780bee45f0ede698ca41e64b3c3775fbe949265dd409d02f443ebb7bd8e"
+        "sha256": "d6022edbc3b673c6d4309cb55058ea0f8c2b72ce937081fe5417b038fb875990"
       },
       {
         "path": ".bcos/CELL-PROFILE.yaml",
@@ -38,7 +38,7 @@
       },
       {
         "path": "CONTEXT_INDEX.md",
-        "sha256": "4959bfeb03c0f7fb6575e06553ce039b0115a19db633cf93d01f996373506868"
+        "sha256": "1902fed0ef3514e8d1a87a6f988cf3a1a8bda1ae4d64db8c123efbf33ff0d4ef"
       },
       {
         "path": "LICENSE",
@@ -50,7 +50,7 @@
       },
       {
         "path": "README.md",
-        "sha256": "50433ae5da28b96c151386db40c914dc745234f0a005e931a095c389396835ff"
+        "sha256": "03f00f5d17e2717dd3d02dd13f7ff67c4c1da2c9a2ec90657580f135969644db"
       },
       {
         "path": "TEAM-PROFILE.md",
@@ -82,11 +82,11 @@
       },
       {
         "path": "human-gates/README.md",
-        "sha256": "2c6aaa368ba0c0759599ef82608333e63b67b4dc2b899afe26425ae2a49bc6d9"
+        "sha256": "bf0a6ad593b4e51b0134fde89e82842105e5290f335e006e1208ca537c90827f"
       },
       {
         "path": "human-gates/TEMPLATE.human-gate.md",
-        "sha256": "27f314a529b3a25c89f9305bda9cea4dfd9a0ae17ed6dedb028a7356a4d8b349"
+        "sha256": "bf64c5b75cb9bf76327a016eb564f9bb6bf4200f0f1b762f5d5d46aad773fc18"
       },
       {
         "path": "human-gates/TEMPLATE.visual-human-gate.html",
@@ -102,7 +102,7 @@
       },
       {
         "path": "playbooks/AGENT-ROUTING.playbook.md",
-        "sha256": "5ee4f057a725493ee6791f2bbbfd557b4bc3daecbdaf26a137d61bbd952c61b0"
+        "sha256": "d1777895f556ab721163162b6aa0d2f003f1785285a59e3c266b569983e44842"
       },
       {
         "path": "playbooks/README.md",
@@ -110,7 +110,7 @@
       },
       {
         "path": "playbooks/RUN-STATE.playbook.md",
-        "sha256": "4b698d3e8cec731ff00144c3b8f0da20e2a370ce35040cf25b222fe7bbf8c24b"
+        "sha256": "b1fe4d846a7559eb38191b33334f26f4cf82514276c301f31ecde11b1100a6b5"
       },
       {
         "path": "playbooks/TEMPLATE.playbook.md",
@@ -190,19 +190,27 @@
       },
       {
         "path": "schemas/teamcell-cell-ownership.schema.md",
-        "sha256": "14f482cbd4e2b3788e12b723eb9c6b2513fdedb101b2e4316cea610d4881b933"
+        "sha256": "f27dca6382013bdb62744a4517ce64a7e50d25fe22e2fc028f22e3df8812d7cf"
       },
       {
         "path": "schemas/teamcell-governance-profile.schema.md",
         "sha256": "beb3e3e84c4b477069340e7bdf713415ea3d119b3bd7714633357ef0c0b965e5"
       },
       {
+        "path": "schemas/teamcell-run-state.freshness-cases.json",
+        "sha256": "55b611d3083a0de272ad8119d2dc0bf91be0a7623eab9007f25e1ec357cfa3ca"
+      },
+      {
         "path": "schemas/teamcell-run-state.schema.md",
-        "sha256": "7122753fcbaeb09e8cbaef9c1a54f1305dd571daa13a3fbc76eae8f18e8dcf91"
+        "sha256": "2df85bdf5da887cd54c40f03592db2de4641e1f474b7a9d57d0986dd56987cb8"
       },
       {
         "path": "scripts/cell-roles.py",
-        "sha256": "dd56c6f0967158ec09b6e95786801e3cf1a5bd2620d975c88408a07c04eb4095"
+        "sha256": "2f1f8690fa6196707a24f861d161eec0e4c45583a6533a4d8650e7ed29626d7b"
+      },
+      {
+        "path": "scripts/fixtures/rule-transitions.json",
+        "sha256": "ac2fc01193c6b85addc29bfc09a2cf03d0737b8a63293c0cf0a069332cf0a6a5"
       },
       {
         "path": "scripts/personalize-cell.py",
@@ -214,15 +222,23 @@
       },
       {
         "path": "scripts/run-state.py",
-        "sha256": "a5426c7412429307297713c2c2f4c72906c2a54ed40c7e15fc5b3d2f8636c0aa"
+        "sha256": "40e2e8cdac81f44e68049cfbac8e528b7678b7e60f582f77641d751254bda553"
       },
       {
         "path": "scripts/start-cell.sh",
         "sha256": "c4ae793f44276d919cc76ad5a8e503a914af866bcbc6b8af5a0578c0f9748252"
       },
       {
+        "path": "scripts/test-cell-roles.py",
+        "sha256": "32e2b7c14a1006856926c43cc90b3d4d886c4f33095adf318110db76010c88d9"
+      },
+      {
         "path": "scripts/test-run-state.py",
-        "sha256": "e6b4a0b3f59dba038186358064cb9e75e58d312eb7d356d9f4a7e41412fec6af"
+        "sha256": "88bb83f2ef9931cb5a80ce5efd7d6e5af39ad38a6fe471b3db534e163d239247"
+      },
+      {
+        "path": "scripts/test-validate-cell.py",
+        "sha256": "faffee7814992052f6caa2347972191c8117399dff26084441a15ce3a1e1ea35"
       },
       {
         "path": "scripts/test-validate-completion-ready.py",
@@ -230,7 +246,7 @@
       },
       {
         "path": "scripts/validate-cell.sh",
-        "sha256": "48717b79a095fe979f2944febef1045fe4fdf74ababca8164cde43df895f4171"
+        "sha256": "da06d6b075ff0b8efab69543cf9df41aee4fa9ca82b14710359909af1ed811fe"
       },
       {
         "path": "scripts/validate-completion.py",
@@ -277,27 +293,35 @@
         "sha256": "a4baa2b5d873cf2c5b70fa149f8823936b01e8921e785ba8271998f418b3393a"
       },
       {
+        "path": "templates/governance/duo.CELL-GOVERNANCE.yaml",
+        "sha256": "80ea3c081258e49428635efd3755c4c1f5659268b37789612d4511a81260d45d"
+      },
+      {
+        "path": "templates/governance/solo.CELL-GOVERNANCE.yaml",
+        "sha256": "6dd734334c52a88b9bf714cb28d47d0c1cdddb2afbef174b97d20d444ae2d78a"
+      },
+      {
         "path": "work/README.md",
         "sha256": "959e51ec2dc5420f98d9c30e6405628e0f02d36b2232a74f9f84d22565b85cc3"
       },
       {
         "path": "work/TEMPLATE.task.md",
-        "sha256": "3ff889707b101b973faf1f72b29ef93438a6f6400a4c504d8aaea1342787c7d0"
+        "sha256": "05f64e38f5528bd22571f65abb89a37d3562eda857d2b8386f6b5987281b1906"
       }
     ]
   },
   "upstream": {
     "template": {
       "label": "canonical Teamcell Lite template (private upstream, not publicly accessible)",
-      "commit_sha": "9bddeed23c9a835d7d2fc05a3f3ffcdfd38538e2"
+      "commit_sha": "157da324626593fb514f4d86b9a8ef423e1010a4"
     },
     "tools": {
       "label": "BCOS operator repository (private upstream, not publicly accessible)",
-      "commit_sha": "4bcb75bad76b13a49c67817ada4c5c4d57291548",
+      "commit_sha": "ac099d4db6d1bd4023bb803bed88c7c8051ff8c0",
       "files": {
         "scripts/teamcell-install-preview.py": {
-          "git_blob_sha": "9c991312754a1e977ff807a05f22fcde33d4e02a",
-          "sha256": "d0879d6903c2da8a58817e16ceb49916f265a71d3b121316cf5d2d7b2e8db448"
+          "git_blob_sha": "298ba091d4b55032185c0f654879a97d7d840f26",
+          "sha256": "6d06a0ea57db3e470b8ed9e463099e0da267f76a332536e9d68534910df05257"
         },
         "scripts/teamcell-install-preflight.sh": {
           "git_blob_sha": "deb386028cca78d77a0846019fa31ce722e5c145",
@@ -312,16 +336,16 @@
           "sha256": "a597e8a77feccec6fddc13848d562c24c45feaf213a25ecd6509f6266e3c91d1"
         },
         "scripts/generate-teamcell-installation-receipt.py": {
-          "git_blob_sha": "cbd23e83ada21b58d626e8e4f90c1bea3836422a",
-          "sha256": "7f046e44523be4adee7c9e4c541caf81e8adaacdef39213cac6ecf54389cd1df"
+          "git_blob_sha": "2ed075a9aa381794a954b25092faa1ba3c956e14",
+          "sha256": "fb40a4246f291f2921801e31763b3e36e601efd8e771a8dd9741f2f118bfe04c"
         },
         "scripts/personalize-team-cell.sh": {
           "git_blob_sha": "0fd00ed162e299c29b00795fa31c87622d2c389b",
           "sha256": "dd081881d1f02ec0a9ec3330a4a6bb7e977a7b38166531a4202d34be1be941b7"
         },
         "scripts/teamcell-cell-upgrade.py": {
-          "git_blob_sha": "50c71428af3fcd5f4340f7aff78305d6ba811ffb",
-          "sha256": "dc79fd4aa4e6e3bfb8e185e1631cb65590e04882849f0fe94b9d9b3c88ca2226"
+          "git_blob_sha": "e8c48096842b537d75f58693afdc2e64ea0d5e1a",
+          "sha256": "a5d35af365e4bc7cfe0292cb91a9989dec411c927da330a9532aca8aeb4ffda2"
         }
       }
     }

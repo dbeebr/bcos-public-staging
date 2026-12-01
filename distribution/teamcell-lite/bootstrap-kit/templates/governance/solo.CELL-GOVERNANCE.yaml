@@ -1,0 +1,28 @@
+# templates/governance/solo.CELL-GOVERNANCE.yaml
+#
+# Founding rules "solo" for a Cell with exactly one human, schema 0.2, no
+# field added: the one person decides every class alone. Nothing is joint,
+# because a joint decision needs two different humans.
+#
+# Apply with:  python3 scripts/cell-roles.py apply-template solo \
+#                --confirmed-by human:<id> [--confirm]
+# When a second person joins, nothing switches by itself:
+# `python3 scripts/cell-roles.py rules` says that joint decisions are now
+# possible and how to propose them.
+# Contract: schemas/teamcell-cell-ownership.schema.md ("The light shape").
+
+cell_owner_role: null
+decision_owner_roles:
+  routine_work: team
+  material_scope_change: team
+  priority_change: team
+  budget_change: team
+  customer_promise: team
+  legal_privacy: team
+  people_impacting: team
+  irreversible_action: team
+  security_change: team
+  external_visibility: team
+roles: {}
+four_eyes_classes: []
+delivery_targets: []

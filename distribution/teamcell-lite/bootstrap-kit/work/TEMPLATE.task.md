@@ -49,11 +49,18 @@ What changes when this work is done?
 ## Gates And Authority
 
 <!-- Optional: delete this section when the work depends on no decision beyond
-     the routine defaults. One line per decision or limit, with who owns it. A
-     decision nobody has made stays "OPEN: <what>" here, where --ready blocks
-     on it; an "OPEN:" in Context does not block. -->
+     the routine defaults. One line per gate or limit: what is decided, which
+     role (or the team) owns it, and its reach - what exactly it blocks or
+     covers in this work item. A decision nobody has made stays "OPEN: <what>"
+     here, where --ready blocks on it; an "OPEN:" in Context does not block.
+     --ready stays strict: one open line blocks the whole work item, whatever
+     its reach says. There is no partial release inside one work item. To
+     start the part that waits for nothing, split the work: one work item for
+     the part that can run now, one for the part behind the gate (its
+     `depends_on` names the first). -->
 
-- OPEN: <decision this work depends on> — <decision owner>
+- OPEN: <decision this work depends on> — <decision owner role> — blocks: <the whole item | the step or deliverable that waits>
+- <GATE-ID or decided limit> — <decision owner role> — reach: <what it allows or covers in this work item>
 
 ## Procedures
 

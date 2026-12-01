@@ -29,6 +29,17 @@ agent_model: human-or-model
 agent_capability_class: local-worker | git-only-worker | chat-reviewer | read-only-observer | automation | null
 ---
 
+<!-- Consent lines are not part of this template and are never typed in:
+     first_consent_by, first_consent_at, rule_change_class, rule_change_to,
+     withdrawn_by, rule_template and rule_template_four_eyes are added by
+     `python3 scripts/cell-roles.py` (propose-rule, approve-rule, reject-rule,
+     withdraw-rule, consent, apply-template) when a decision is taken alone or
+     jointly. See human-gates/README.md, "Lines the role tool writes".
+     owner_change_class and owner_change_to are the exception: a
+     people_impacting gate that hands one class to a role, the team or
+     unresolved carries them, written by hand (README, "Lines written by
+     hand"). -->
+
 # Decision Needed
 
 ## TL;DR For Human Review

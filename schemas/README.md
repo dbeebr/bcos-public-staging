@@ -10,7 +10,7 @@ readable by people, checkable by simple scripts — not as enforced tooling.
 | `teamcell-package-manifest.schema.md` | Teamcell Lite packages: baseline, optional Plus profile, optional Team Capability Pack |
 | `teamcell-installation-receipt.schema.md` | the receipt an installed Teamcell Cell keeps: source, version, packages, files, rollback |
 | `teamcell-governance-profile.schema.md` | `.bcos/CELL-GOVERNANCE.yaml`: the three governance profiles |
-| `teamcell-cell-ownership.schema.md` | role-based ownership: `cell_owner_role`, `decision_owner_roles`, `role_bindings` |
+| `teamcell-cell-ownership.schema.md` | role-based ownership: `cell_owner_role`, `decision_owner_roles`, `role_bindings`; the light shape (every decision alone or jointly, rules changed by two people) |
 | `teamcell-run-state.schema.md` | the run state derived from Git: per work item planned, on a branch, integrated or stale, with ref and SHA (`scripts/run-state.py` in every Cell) |
 
 The five `teamcell-*` schemas are enforced by the installer tools in

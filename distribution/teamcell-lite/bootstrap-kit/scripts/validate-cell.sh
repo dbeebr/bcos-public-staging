@@ -53,8 +53,67 @@ fi
 FAILURES=0
 WARNINGS=0
 FAIL_LOG=${TMPDIR:-/tmp}/teamcell-lite-failures.$$
+CELL_FILES=${TMPDIR:-/tmp}/teamcell-lite-cell-files.$$
 : > "$FAIL_LOG"
-trap 'rm -f "$FAIL_LOG"' EXIT
+trap 'rm -f "$FAIL_LOG" "$CELL_FILES" "$CELL_FILES.all"' EXIT
+
+# The files of this Cell: what Git tracks plus what is new and not ignored.
+# Every content scan below reads this list, so a git-ignored directory
+# (installed dependencies, build output) is never scanned, while tracked
+# content and new, not yet committed Cell content still are. Outside a Git
+# repository the list is the whole tree, as before. .source-cache is never
+# Cell content.
+# Git and find hand over the names NUL-separated, exactly as they are (no
+# quoting of '"', '\', tab or newline). The list keeps one name per line; a
+# line break inside a name is stored as the byte \001 and turned back by
+# cell_path before a file is read, so every name reaches every scan.
+SOH=$(printf '\001')
+if git -C "$ROOT" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+  {
+    git -C "$ROOT" ls-files -z
+    git -C "$ROOT" ls-files --others --exclude-standard -z
+  } | tr '\n\000' '\001\n' > "$CELL_FILES.all"
+else
+  (cd "$ROOT" && find . -type d -name '.git' -prune -o -type f -exec printf '%s\000' {} +) |
+    tr '\n\000' '\001\n' | sed 's|^\./||' > "$CELL_FILES.all"
+fi
+grep -v -E '(^|/)\.source-cache/' "$CELL_FILES.all" | sort -u > "$CELL_FILES" || true
+rm -f "$CELL_FILES.all"
+
+# cell_path LISTED: sets cell_path to the real name of a listed line and
+# cell_shown to a one-line form for messages (a line break shown as \n).
+cell_path() {
+  case $1 in
+    *"$SOH"*)
+      cell_path=$(printf '%s.' "$1" | tr '\001' '\n')
+      cell_path=${cell_path%.}
+      cell_shown=$(printf '%s' "$1" | sed "s/$SOH/\\\\n/g")
+      ;;
+    *)
+      cell_path=$1
+      cell_shown=$1
+      ;;
+  esac
+}
+
+# cell_files PATTERN: the listed lines whose path matches the extended regex
+# and that exist as regular files (a tracked file deleted in the working tree
+# and a submodule entry are skipped). Read each line with cell_path.
+cell_files() {
+  grep -E "$1" "$CELL_FILES" | while IFS= read -r listed_path; do
+    cell_path "$listed_path"
+    [ -f "$ROOT/$cell_path" ] && printf '%s\n' "$listed_path"
+  done
+  return 0
+}
+
+# cell_grep PATH_PATTERN GREP_PATTERN: succeeds when a listed file whose path
+# matches PATH_PATTERN contains GREP_PATTERN (extended regex). The names go to
+# grep NUL-separated, exactly as they are.
+cell_grep() {
+  cell_grep_hits=$(cell_files "$1" | tr '\n\001' '\000\n' | (cd "$ROOT" && xargs -0 grep -l -E -e "$2" -- /dev/null 2>/dev/null) || true)
+  [ -n "$cell_grep_hits" ]
+}
 
 # Every FAIL message is a stable failure identity: rule text plus the
 # affected path/field. --baseline compares these identities exactly
@@ -195,12 +254,12 @@ for relative_path in $required_files; do
 done
 
 tmp_files=${TMPDIR:-/tmp}/teamcell-lite-md-files.$$
-# .git is pruned: it holds no Cell content, and Git may remove loose-object
-# directories while find walks them (seen as a flaky abort right after a commit).
-find "$ROOT" -type d -name '.git' -prune -o -type d -name '.source-cache' -prune -o -type f -name '*.md' -print > "$tmp_files"
+cell_files '\.md$' > "$tmp_files"
 
-while IFS= read -r markdown_file; do
-  relative_path=${markdown_file#"$ROOT"/}
+while IFS= read -r listed_path; do
+  cell_path "$listed_path"
+  relative_path=$cell_shown
+  markdown_file="$ROOT/$cell_path"
 
   first_line=$(sed -n '1p' "$markdown_file")
   if [ "$first_line" != '---' ]; then
@@ -541,15 +600,17 @@ fi
 if [ -z "$owner_denylist_pattern" ]; then
   pass "owner-drift tripwire: no .bcos/owner-denylist.txt entries to watch for"
 else
-  find "$ROOT" -type d -name '.git' -prune -o -type d -name '.source-cache' -prune -o -type f \
-    \( -name '*.md' -o -name '*.sh' -o -name '*.html' -o -name '*.py' -o -name '*.template' \) -print |
-  while IFS= read -r scan_file; do
+  cell_files '\.(md|sh|html|py|template)$' |
+  while IFS= read -r listed_path; do
+    cell_path "$listed_path"
+    scan_path=$cell_shown
+    scan_file="$ROOT/$cell_path"
     if awk '
         /<!-- validator:documentation-example:start -->/ { infence = 1; next }
         /<!-- validator:documentation-example:end -->/ { infence = 0; next }
         !infence { print }
       ' "$scan_file" | grep -q -E "$owner_denylist_pattern"; then
-      printf '%s\n' "${scan_file#"$ROOT"/}"
+      printf '%s\n' "$scan_path"
     fi
   done > "${TMPDIR:-/tmp}/teamcell-lite-owner-leak.$$"
   owner_leak_files=$(cat "${TMPDIR:-/tmp}/teamcell-lite-owner-leak.$$" 2>/dev/null || true)
@@ -565,21 +626,23 @@ else
   fi
 fi
 
-if grep -R -n -E '-----BEGIN (RSA |DSA |EC |OPENSSH |)PRIVATE KEY-----' "$ROOT" --exclude-dir=.source-cache >/dev/null 2>&1; then
+# The pattern is passed with -e (it starts with dashes) and avoids an empty
+# alternative, which BSD grep rejects: in the earlier form grep exited with a
+# usage error on every platform and this check could not find anything.
+if cell_grep '.' '-----BEGIN ((RSA|DSA|EC|OPENSSH) )?PRIVATE KEY-----'; then
   fail "private key material found"
 else
   pass "no private key material found"
 fi
 
-if grep -R -n -E '(api[_-]?key|access[_-]?token|secret|password)[	 ]*[:=][	 ]*["'\'']?[A-Za-z0-9_./+=:-]{12,}' "$ROOT" \
-  --include='*.md' --include='*.sh' --include='*.json' --exclude-dir=.source-cache >/dev/null 2>&1; then
+if cell_grep '\.(md|sh|json)$' '(api[_-]?key|access[_-]?token|secret|password)[	 ]*[:=][	 ]*["'\'']?[A-Za-z0-9_./+=:-]{12,}'; then
   fail "credential-shaped assignment found"
 else
   pass "no credential-shaped assignments found"
 fi
 
 if [ -d "$ROOT/apps" ]; then
-  if grep -R -n -E '\{\{[A-Za-z0-9_ .-]+\}\}' "$ROOT/apps" --exclude-dir=.source-cache >/dev/null 2>&1; then
+  if cell_grep '^apps/' '\{\{[A-Za-z0-9_ .-]+\}\}'; then
     fail "unresolved {{placeholder}} token found under apps/"
   else
     pass "no unresolved placeholder tokens under apps/"
@@ -733,7 +796,17 @@ if command -v python3 >/dev/null 2>&1; then
 $state_output
 EOF_STATE
     if [ "$state_failures" -eq 0 ]; then
-      pass "run state ($(printf '%s\n' "$state_output" | sed -n 's/^SUMMARY: //p'))"
+      state_summary=$(printf '%s\n' "$state_output" | sed -n 's/^SUMMARY: //p')
+      case "$state_summary" in
+        *'freshness stale'*|*'freshness not verified'*)
+          # Well-formed, but not current: the warning above says why. No PASS
+          # line may read as if freshness had passed.
+          pass "run state snapshot is well-formed (its freshness did not pass: see the warning above)"
+          ;;
+        *)
+          pass "run state ($state_summary)"
+          ;;
+      esac
     fi
   fi
 else

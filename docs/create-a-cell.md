@@ -142,6 +142,34 @@ decisions attributable). Decided gates name `decided_by` (the human) and
 `AGENTS.md`, the README, the generated project instructions and (Plus)
 `ONBOARDING.md` carry the same "When does my agent ask?" answer.
 
+A small team can use the simplest shape of these rules instead: every
+decision is taken alone (one team member) or jointly (two different team
+members agree). Choose it when you create the Cell: add
+`--governance-template duo` (two or more people; the first two
+`--participant` humans found the rules) or `--governance-template solo`
+(exactly one person) to the preview, read which topics are decided alone and
+which jointly, then confirm with `--confirm --confirmed-by "human:$MY_ID"`
+as one of the founders. The choice is always explicit; without the flag the
+install is unchanged. Not possible yet: when someone leaves a duo Cell, the
+remaining person cannot switch it back to solo; that case is still open.
+
+```sh
+python3 scripts/teamcell-install-preview.py ../duo-cell --mode new_from_template \
+  --cell-name "Duo Cell" --participant "human:$MY_ID:Me" --participant "human:colleague:Colleague" \
+  --governance-template duo
+```
+
+Inside the Cell, `python3 scripts/cell-roles.py rules` shows who decides,
+what waits for whom and the history of the rules. An existing Cell founds
+such rules with `apply-template duo` (two to about four people) or
+`apply-template solo` (one person) from `templates/governance/`, preview
+first, confirmed by the Cell's own people. A rule changes only through a proposal
+(`propose-rule`) and a second person's `approve-rule`; `reject-rule` and
+`withdraw-rule` close a proposal. Every step is a gate file under
+`human-gates/`, and an agent never casts a vote. In a team, decisions about
+the team and its rules (`people_impacting`) always need two people; in a
+one-person Cell nothing is joint until a second person joins.
+
 ### Upgrade an existing Cell
 
 Cells installed from an earlier release keep working; their one-owner
@@ -163,7 +191,10 @@ unresolved), re-renders the generated instructions, writes
 `.installation/TEAMCELL-UPGRADE-<UTC>.yaml` and runs the Cell's validator. It
 commits nothing: review `git diff` in the Cell and commit it there. The
 preview ends with a digest; confirm exactly that preview with
-`--confirm --confirmed-by "human:$MY_ID" --preview-digest <digest>`.
+`--confirm --confirmed-by "human:$MY_ID" --preview-digest <digest>`. The
+digest covers every file the upgrade writes. The upgrade never applies a
+governance template: classes that are unresolved stay unresolved, and the
+preview names the light shape only where the Cell's own people could take it.
 
 ### What came back from the runs
 
@@ -175,6 +206,10 @@ for a mandate. A result that is done on its branch is not yet on main. After
 integrating, `python3 scripts/run-state.py --fetch --write` refreshes
 `reports/state/RUN-STATE.md`, which ChatGPT or another connector app reads
 with the same facts (`playbooks/RUN-STATE.playbook.md` in the Cell).
+`python3 scripts/run-state.py --check --fetch` tells you whether that
+snapshot still matches the refs: it exits 1 with a reason when a watched file
+on main changed or was renamed, a task branch moved or a new task branch
+appeared, and it never calls a snapshot current that it could not verify.
 
 The rest of this page describes the manual path: building the same core tier
 by hand, which is also how to understand what the kit contains.

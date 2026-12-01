@@ -47,8 +47,11 @@ collecting chat reports. Contract: `schemas/teamcell-run-state.schema.md`.
 2. **Through a repository connector** (`git-only-worker`, e.g. ChatGPT):
    read `reports/state/RUN-STATE.md` (or `.json`) on `main`. State its
    anchor: "as of `<main_sha>`, generated `<time>`". Check freshness where
-   you can read refs: compare the current main commit and the listed branch
-   heads; if a watched path changed or you cannot check, say so. For an item
+   you can read refs, by the rule in the contract ("Freshness"): a watched
+   path changed on main, a listed branch head moved or is gone, or a branch
+   exists that the snapshot does not list — then it is stale. If you cannot
+   read main or the branches, say "freshness not verified"; never call it
+   current. For an item
    the question is about, open the work item **at the listed ref** and its
    Completion Record before you answer about it.
 3. **No snapshot or no access:** say "no run state available" or "cannot
@@ -87,6 +90,40 @@ collecting chat reports. Contract: `schemas/teamcell-run-state.schema.md`.
 4. After integrating on main (or as the last commit of the one integration
    branch), refresh the snapshot: `python3 scripts/run-state.py --fetch
    --write`, commit `reports/state/`. Never write it on a result branch.
+
+## Keep the snapshot and the branches honest
+
+- **Is the snapshot current?** `python3 scripts/run-state.py --check --fetch`
+  compares it with the actual refs and names every reason: a watched path
+  changed on main, a moved head, a listed branch that is gone, a branch the
+  snapshot does not list. Exit 0 means current; exit 1 means stale or not
+  verified (refs unreadable). Without `--fetch` it says "as last fetched".
+- **Work without an updated work item** (`work_item_not_updated`): the
+  branch has real commits, the work item still says `open`. Set
+  `work_status: in-progress` on the branch; the report does not do it.
+- **Integration under a decided gate** (`integrated_under_decided_gate`): an
+  integration counts as carried by a gate only when the Completion Record or
+  the merge commit names the gate ID, the gate is accepted by someone
+  entitled for its class on that day, the gate names this work item, and it
+  was decided on or before the day of the merge. Write the gate ID into the
+  record or the merge message when you integrate under a gate. The gate
+  covers what it names; the next item needs its own commission. A gate
+  decided after the merge commissions nothing (`gate_decided_after_merge`):
+  the integration stays `integrated_while_mandate_unresolved`.
+- **Superseded plan branches** (`superseded_branch`): a branch whose plan was
+  replaced keeps colliding with the ID it carries (`id_collision`) for as
+  long as it exists. Lifecycle:
+  1. Decide it: whoever may decide for that work says the branch is
+     superseded. Record it on main as `supersedes: [<branch>]` (or the
+     colliding file path) in the frontmatter of the work item that replaces
+     it, or of the accepted gate that decided it.
+  2. From then on the report lists the branch as `superseded_branch` instead
+     of a conflict, and the work item is read from its remaining branches.
+  3. Close its pull request and delete the branch (or rename it without the
+     ID) once nothing on it is still needed; anything worth keeping moves to
+     `history/` or a new work item first. Then refresh the snapshot.
+  The report only reads. It never closes, deletes or merges a branch, and an
+  open gate or a sentence in prose supersedes nothing.
 
 ## Record
 

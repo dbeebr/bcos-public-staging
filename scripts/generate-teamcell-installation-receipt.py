@@ -272,6 +272,10 @@ def build_receipt(data: Dict[str, Any], installation_id: Optional[str]) -> Dict[
     }
     if data.get("personalization") is not None:
         receipt["personalization"] = data["personalization"]
+    # Only an install with the explicit --governance-template records it: name, founders, joint classes and the
+    # founding gate. An install without the flag keeps the receipt it always had.
+    if data.get("governance_template"):
+        receipt["governance_template"] = data["governance_template"]
     return receipt
 
 

@@ -1,0 +1,29 @@
+# templates/governance/duo.CELL-GOVERNANCE.yaml
+#
+# Founding rules "duo" for a small team (two to about four people), schema
+# 0.2, no field added: every decision is taken alone (one team member) or
+# jointly (two different team members consent). All ten classes belong to
+# the team; the four classes below are joint. `people_impacting` (team and
+# rules) is joint and is the one rule the rule commands never change.
+#
+# Apply with:  python3 scripts/cell-roles.py apply-template duo \
+#                --confirmed-by human:<id> --second human:<id> [--confirm]
+# Without --confirm it only prints what would change. The governance profile,
+# recorded roles and approved delivery targets of an existing Cell are kept.
+# Contract: schemas/teamcell-cell-ownership.schema.md ("The light shape").
+
+cell_owner_role: null
+decision_owner_roles:
+  routine_work: team
+  material_scope_change: team
+  priority_change: team
+  budget_change: team
+  customer_promise: team
+  legal_privacy: team
+  people_impacting: team
+  irreversible_action: team
+  security_change: team
+  external_visibility: team
+roles: {}
+four_eyes_classes: [budget_change, irreversible_action, legal_privacy, people_impacting]
+delivery_targets: []

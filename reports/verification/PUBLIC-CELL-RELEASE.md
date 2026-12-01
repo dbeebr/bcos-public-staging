@@ -1,6 +1,77 @@
-# Release Verification — Teamcell Lite v0.4 (teamcell-lite-v0.4.0-rc.11.1)
+# Release Verification — Teamcell Lite v0.4 (teamcell-lite-v0.4.0-rc.12)
 
-## Release candidate 11.1 — run state, corrective (newest first)
+## Release candidate 12 — light team rules and a run state that checks itself (newest first)
+
+Release candidate 12 gives small teams the simplest shape of the team rules
+and makes the run state check its own snapshot. It comes from the first Cell
+that used candidate 11.1 in practice.
+
+**Light team rules.** In the light shape every decision is taken alone (one
+team member) or jointly (two different team members agree). The ownership
+schema stays 0.2; no field is added. `scripts/cell-roles.py` in the kit gains
+`rules` (who decides, what waits for whom, the history of the rules),
+`propose-rule`, `approve-rule`, `reject-rule` and `withdraw-rule` (a rule
+changes only when two different people agree), `consent` (the second person
+on a joint decision) and `apply-template duo|solo` (founding rules from the
+new `templates/governance/` files, preview first). Every step is a gate file
+under `human-gates/` with a few additional frontmatter lines, so earlier
+tools ignore them. An agent never votes, nobody approves their own proposal,
+and decisions about the team and its rules (`people_impacting`) stay joint in
+a team. `check` now holds against hand edits: a founding, a change of who
+owns a class and a decision date each need a decided gate that backs them. The
+ownership schema states two limits plainly: participants who never acted
+leave no trace a forged founding could be checked against, and a Cell without
+an installation receipt or any decided gate relies on its Git history alone.
+
+**Run state.** `scripts/run-state.py` reports a branch with real work while
+its work item on main is still open (`work_item_not_updated`), an integration
+covered by a decided gate whose class is staffed, whose decider was entitled
+that day and whose text names the work (`integrated_under_decided_gate`,
+with the merge day and its source), and a branch whose colliding work item
+main marks as superseded (`superseded_branch`). `--check` compares the
+committed snapshot with the actual refs: a task branch that moved, a new
+task branch, a missing ref, or a watched file that changed or was renamed
+makes it stale, and what it cannot verify is reported as unknown, never as
+current. The freshness rule is one shared table,
+`schemas/teamcell-run-state.freshness-cases.json`. Limit: without pull
+request data the merge day is the committer date, which whoever writes a
+commit sets.
+
+**Validator, task template, upgrade.** `scripts/validate-cell.sh` scans the
+files Git tracks plus new files that are not ignored, so an ignored
+dependency folder no longer fails a Cell, every file name reaches the content
+scans, and private key material is really found. The task template asks for
+one line per gate with its reach; a partial release is a split into two work
+items, `--ready` stays strict. The upgrade names its source from
+`SOURCE-MANIFEST.json` (or `--source-label` for a checkout without it), its
+digest covers every path it writes, and it never applies a governance
+template: unresolved classes stay unresolved, and the preview mentions the
+light shape only where the Cell's own people could found it. The ChatGPT
+instruction block gains no procedure and is measured against its
+7200-character budget in every run.
+
+**Choose the light shape when you create a Cell.** The installer offers it
+as an explicit choice: `--governance-template duo` for two or more people
+(the first two named participants found the rules) or
+`--governance-template solo` for one person. The preview shows which topics
+are decided alone and which jointly; the receipt records the choice. Without
+the flag the install is unchanged, and the installer never infers the choice
+from a request in words. Not possible yet: when someone leaves a duo Cell,
+the remaining person cannot switch it back to solo.
+
+Verified like candidate 11.1 from a fresh clone without credentials, with the
+candidate 11.1 suite carried forward unchanged except where this release
+deliberately changes an expectation (each such place is named in the
+harness), plus a new section: a fresh install of the light shape for two
+people and for one, the guide's own example of that choice, the upgrade of
+a candidate 11.1 Cell that keeps its rules unchanged, the run-state findings
+in an installed Cell, the validator on an installed Cell with an ignored
+dependency folder, the named upgrade source and the instruction budget.
+Cells on candidate 11.1 upgrade with
+`scripts/teamcell-cell-upgrade.py` (preview, then `--confirm` with the
+preview digest). Tested on macOS only, as before.
+
+## Release candidate 11.1 — run state, corrective
 
 Release candidate 11.1 corrects two defects of candidate 11 found when the first
 Cell used it. `scripts/run-state.py --write` wrote `reports/state/RUN-STATE.md`

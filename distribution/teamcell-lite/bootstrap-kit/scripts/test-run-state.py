@@ -12,12 +12,18 @@ unresolved, a record that names an unknown commit, a branch changed after
 its record, a pull request whose head is newer than the local ref, two
 branches with different results, dependencies, a planning-only branch, a
 proposed gate, no origin / no pull requests (access gaps), the snapshot
-check and the stale authority wording. Prints PASS:/FAIL: lines and a
-SUMMARY; exit 1 on any failure. Needs only git and python3.
+check and the stale authority wording. Then the findings from practice,
+each with its negative cases: work on a branch whose work item was not
+updated, snapshot freshness against the actual refs (the case table
+schemas/teamcell-run-state.freshness-cases.json and --check on real
+repositories), an integration under a decided gate, and a colliding branch
+that main names as superseded. Prints PASS:/FAIL: lines and a SUMMARY; exit
+1 on any failure. Needs only git and python3.
 """
 
 from __future__ import annotations
 
+import importlib.util
 import json
 import os
 import subprocess
@@ -150,6 +156,379 @@ def codes(r: Dict[str, Any]) -> List[str]:
 def expect(name: str, cond: bool, detail: str = "") -> None:
     RESULTS.append(bool(cond))
     print(("PASS: " if cond else "FAIL: ") + name + ("" if cond or not detail else f" ({detail})"))
+
+
+TEAM = """---
+bcos_type: state
+kind: team_profile
+id: TEAM-PROFILE
+title: "Team Profile"
+participants:
+  - human_id: human:mira
+    display_name: Mira Albers
+    github: null
+    role: member
+  - human_id: human:tarek
+    display_name: Tarek Yilmaz
+    github: null
+    role: member
+---
+
+# Team Profile
+"""
+CASES = Path(__file__).resolve().parent.parent / "schemas" / "teamcell-run-state.freshness-cases.json"
+
+
+def gate(gid: str, status: str, cls: str, by: str, at: str, body: str, extra: str = "") -> str:
+    return (f"---\nbcos_type: proposal\nkind: human_gate\nid: {gid}\ntitle: \"Fixture {gid}\"\ngate_status: {status}\n"
+            f"decision_class: {cls}\ndecided_by: {by}\ndecided_at: {at}\nsecond_decided_by: null\n{extra}---\n\n"
+            f"# Fixture {gid}\n\n{body}\n")
+
+
+def check_cli(repo: Path, *extra: str) -> subprocess.CompletedProcess:
+    return subprocess.run([sys.executable, str(TOOL), "--root", str(repo), "--check", *extra],
+                          capture_output=True, text=True, env=ENV)
+
+
+def snapshot(repo: Path) -> None:
+    """Write the snapshot from freshly fetched refs, commit it on main and push it."""
+    out = subprocess.run([sys.executable, str(TOOL), "--root", str(repo), "--fetch", "--write", "--prs", "none"],
+                         capture_output=True, text=True, env=ENV)
+    if out.returncode != 0:
+        raise RuntimeError(out.stderr)
+    commit(repo, "snapshot")
+    git(repo, "push", "-q", "origin", "main")
+
+
+def merged(repo: Path, tid: str, branch: str, path: str, payload: str, record_extra: Optional[Dict[str, str]] = None,
+           message: Optional[str] = None, when: Optional[str] = None) -> None:
+    """A result branch merged with a merge commit; `when` sets the merge commit's committer date."""
+    done_on_branch(repo, tid, branch, path, payload, record_extra)
+    env = dict(ENV, GIT_COMMITTER_DATE=when, GIT_AUTHOR_DATE=when) if when else ENV
+    subprocess.run(["git", "-C", str(repo), "merge", "-q", "--no-ff", "-m", message or f"merge {tid}", branch],
+                   check=True, capture_output=True, text=True, env=env)
+
+
+def practice_cases(tmp: Path, T: Dict[int, str], P: Dict[int, str], updated_run: Dict[str, Any]) -> None:
+    """Findings from practice: work without an updated work item, snapshot freshness against the refs, an
+    integration under a decided gate, a superseded branch. Each with its negative cases."""
+    T = {**T, **{i: f"TASK-20260101-0{i}" for i in (10, 11, 12)}}
+    P = {**P, **{i: f"work/{T[i]}-fixture.md" for i in (10, 11, 12)}}
+
+    # --- work on a branch whose work item was not updated
+    cell = new_cell(tmp, "cell5")
+    for i in (1, 2, 3, 4):
+        write(cell, P[i], task(T[i]))
+    commit(cell, "items"); git(cell, "push", "-q", "origin", "main")
+    git(cell, "checkout", "-q", "-b", "task/TASK-20260101-001-code", "main")
+    write(cell, "src/app.txt", "one\n"); commit(cell, "code 1")
+    write(cell, "src/app.txt", "two\n"); code_head = commit(cell, "code 2")
+    git(cell, "branch", "task/TASK-20260101-002-pointer", "main")
+    git(cell, "checkout", "-q", "-b", "task/TASK-20260101-003-notes", "main")
+    write(cell, "work/notes-for-three.md", "planning note\n"); commit(cell, "planning note only")
+    git(cell, "checkout", "-q", "-b", "task/TASK-20260101-004-code", "main")
+    write(cell, "src/four.txt", "four\n"); write(cell, P[4], task(T[4], extra=" Note added, status untouched."))
+    commit(cell, "code and a note, status still open")
+    git(cell, "checkout", "-q", "main")
+    push(cell, "task/TASK-20260101-001-code", "task/TASK-20260101-002-pointer", "task/TASK-20260101-003-notes",
+         "task/TASK-20260101-004-code")
+    git(cell, "fetch", "-q", "origin")
+    s = state(cell, "--prs", "none")
+    r = run_of(s, T[1])
+    found = [f for f in r["findings"] if f["code"] == "work_item_not_updated"]
+    expect("named branch with work commits, work item untouched -> in_progress with work_item_not_updated",
+           r["state"] == "in_progress" and len(found) == 1, r["state"] + str(codes(r)))
+    expect("work_item_not_updated names the number of commits and the head", bool(found) and "2 commit(s)" in found[0]["detail"]
+           and code_head[:12] in found[0]["detail"] and "named_only" not in codes(r), json.dumps(found))
+    expect("its next action asks for the work item update", "update the work item" in r["next_action"], r["next_action"])
+    r = run_of(s, T[2])
+    expect("a name that only resembles the ID, no commits -> planned, name is no evidence", r["state"] == "planned"
+           and "named_only" in codes(r) and "work_item_not_updated" not in codes(r), r["state"] + str(codes(r)))
+    r = run_of(s, T[3])
+    expect("named branch with planning-only commits -> planned, name is no evidence", r["state"] == "planned"
+           and "named_only" in codes(r) and "work_item_not_updated" not in codes(r), r["state"] + str(codes(r)))
+    r = run_of(s, T[4])
+    expect("branch changes real paths but leaves its work item open -> in_progress with work_item_not_updated",
+           r["state"] == "in_progress" and "work_item_not_updated" in codes(r), r["state"] + str(codes(r)))
+    expect("a branch whose work item says in-progress carries no work_item_not_updated",
+           updated_run["state"] == "in_progress" and "work_item_not_updated" not in codes(updated_run), str(codes(updated_run)))
+
+    # --- freshness: the rule as a table (the same cases a reader in another language runs)
+    spec = importlib.util.spec_from_file_location("run_state_tool", TOOL)
+    tool = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(tool)
+    table = json.loads(CASES.read_text(encoding="utf-8"))
+    expect("freshness case table names the contract and the watched paths", table["contract"] == "teamcell-run-state"
+           and table["watched_path_patterns"] == [r.pattern for r in tool.WATCHED_RES] and len(table["cases"]) >= 20)
+    for case in table["cases"]:
+        v, e = tool.freshness_verdict(case["snapshot"], case["live"]), case["expect"]
+        same = (v["status"] == e["status"] and v["main"] == e["main"] and sorted(v["changed_paths"]) == sorted(e["changed_paths"])
+                and all(sorted(v["branches"][k]) == sorted(e["branches"][k]) for k in ("moved", "gone", "unlisted"))
+                and set(v["reasons"]) == set(e["reasons"]))
+        expect(f"freshness case {case['id']} -> {e['status']}", same, json.dumps(v))
+
+    # --- the participant list and block lists as the installer writes them: items at the key's own indentation
+    installer_style = TEAM.replace("\n  - human_id:", "\n- human_id:").replace("\n    ", "\n  ")
+    installer_style = installer_style.replace("  role: member\n---", "  role: member\n  left_at: 2026-02-01\n---")
+    expect("participants are read from an indented list and from the installer's list at the key's indentation",
+           tool.read_participants(TEAM) == {"human:mira": None, "human:tarek": None}
+           and tool.read_participants(installer_style) == {"human:mira": None, "human:tarek": "2026-02-01"},
+           str(tool.read_participants(installer_style)))
+    expect("a block list at the key's indentation is read and ends at the next key",
+           tool.frontmatter_list(["supersedes:", "- plan/TASK-20260101-001-old", "- work/x.md", "title: t"], "supersedes")
+           == ["plan/TASK-20260101-001-old", "work/x.md"])
+
+    # --- freshness: --check against the actual refs
+    cell = new_cell(tmp, "cell6", routine="lead")
+    for i in (1, 2):
+        write(cell, P[i], task(T[i]))
+    commit(cell, "items"); git(cell, "push", "-q", "origin", "main")
+    done_on_branch(cell, T[1], "task/TASK-20260101-001-result", P[1], "out/one.txt")
+    push(cell, "task/TASK-20260101-001-result")
+    snapshot(cell)
+    chk = check_cli(cell, "--fetch")
+    expect("--check --fetch: snapshot commit on main, nothing else moved -> current, exit 0", chk.returncode == 0
+           and "freshness current (against freshly fetched refs)" in chk.stdout and "WARN" not in chk.stdout, chk.stdout)
+    chk = check_cli(cell)
+    expect("--check without --fetch says what it compared against", chk.returncode == 0
+           and "freshness current (against the remote-tracking refs as last fetched)" in chk.stdout, chk.stdout)
+    write(cell, "README.md", "fixture, edited\n"); commit(cell, "unwatched change"); git(cell, "push", "-q", "origin", "main")
+    chk = check_cli(cell, "--fetch")
+    expect("--check: an unwatched change on main keeps the snapshot current", chk.returncode == 0 and "freshness current" in chk.stdout, chk.stdout)
+    git(cell, "checkout", "-q", "task/TASK-20260101-001-result")
+    write(cell, "out/one.txt", "moved on\n"); commit(cell, "more work"); git(cell, "checkout", "-q", "main")
+    push(cell, "task/TASK-20260101-001-result")
+    chk = check_cli(cell, "--fetch")
+    expect("--check fails on a moved branch head and names it", chk.returncode == 1 and "is stale: branch_moved" in chk.stdout
+           and "task/TASK-20260101-001-result" in chk.stdout, chk.stdout)
+    expect("a stale snapshot is a warning for the validator, not a malformed snapshot", "FAIL:" not in chk.stdout
+           and "freshness stale" in chk.stdout, chk.stdout)
+    snapshot(cell)
+    git(cell, "branch", "task/TASK-20260101-002-new", "main"); push(cell, "task/TASK-20260101-002-new")
+    chk = check_cli(cell, "--fetch")
+    expect("--check fails on a new task-named branch missing from the snapshot", chk.returncode == 1
+           and "branch_unlisted" in chk.stdout and "task/TASK-20260101-002-new" in chk.stdout and f"carries {T[2]}" in chk.stdout, chk.stdout)
+    snapshot(cell)
+    git(cell, "push", "-q", "origin", "--delete", "task/TASK-20260101-002-new")
+    chk = check_cli(cell, "--fetch")
+    expect("--check fails on a listed branch that no longer exists", chk.returncode == 1 and "branch_gone" in chk.stdout
+           and "task/TASK-20260101-002-new" in chk.stdout, chk.stdout)
+    snapshot(cell)
+    write(cell, P[2], task(T[2], "in-progress")); commit(cell, "watched change on main"); git(cell, "push", "-q", "origin", "main")
+    chk = check_cli(cell, "--fetch")
+    expect("--check fails on a watched path changed on main and names it", chk.returncode == 1
+           and "watched_path_changed" in chk.stdout and P[2] in chk.stdout, chk.stdout)
+    # A rename out of the watched set (a work item archived, an open gate moved into an archive folder) changes
+    # what the snapshot lists: the old name is a watched path (git diff --no-renames lists both names).
+    open_gate = "human-gates/GATE-20260101-031-open.md"
+    write(cell, open_gate, gate("GATE-20260101-031", "open", "material_scope_change", "null", "null", "Open question."))
+    commit(cell, "an open gate"); git(cell, "push", "-q", "origin", "main")
+    snapshot(cell)
+    (cell / "work" / "archive").mkdir()
+    git(cell, "mv", P[2], "work/archive/" + P[2].split("/")[1]); commit(cell, "archive a work item"); git(cell, "push", "-q", "origin", "main")
+    chk = check_cli(cell, "--fetch")
+    expect("--check: a work item moved out of the watched set (archived) on main makes the snapshot stale and names it",
+           chk.returncode == 1 and "freshness stale" in chk.stdout and "watched_path_changed: 1 watched path(s)" in chk.stdout
+           and P[2] in chk.stdout, chk.stdout)
+    snapshot(cell)
+    (cell / "human-gates" / "archive").mkdir()
+    git(cell, "mv", open_gate, "human-gates/archive/GATE-20260101-031-open.md"); commit(cell, "move the open gate away")
+    chk = check_cli(cell)
+    expect("--check: the same rename on this checkout, not yet on main, is named as stale for this checkout",
+           chk.returncode == 0 and "is stale for this checkout: 1 watched path(s)" in chk.stdout, chk.stdout)
+    git(cell, "push", "-q", "origin", "main")
+    chk = check_cli(cell, "--fetch")
+    expect("--check: an open gate moved into an archive folder on main makes the snapshot stale and names it",
+           chk.returncode == 1 and "watched_path_changed" in chk.stdout and open_gate in chk.stdout, chk.stdout)
+    snapshot(cell)
+    other = tmp / "cell6-elsewhere"
+    subprocess.run(["git", "clone", "-q", "--branch", "main", str(tmp / "cell6.git"), str(other)], check=True, env=ENV)
+    git(other, "checkout", "-q", "-b", "task/TASK-20260101-002-elsewhere")
+    write(other, "out/elsewhere.txt", "pushed from another clone\n"); commit(other, "work elsewhere")
+    git(other, "push", "-q", "origin", "task/TASK-20260101-002-elsewhere")
+    chk = check_cli(cell)
+    expect("without --fetch a branch pushed elsewhere is not seen, and the answer says 'as last fetched'", chk.returncode == 0
+           and "as last fetched" in chk.stdout, chk.stdout)
+    chk = check_cli(cell, "--fetch")
+    expect("--check --fetch sees the branch pushed elsewhere", chk.returncode == 1 and "branch_unlisted" in chk.stdout
+           and "task/TASK-20260101-002-elsewhere" in chk.stdout, chk.stdout)
+    snapshot(cell)
+    git(cell, "remote", "set-url", "origin", str(tmp / "missing.git"))
+    chk = check_cli(cell, "--fetch")
+    expect("refs unreadable (fetch fails) -> never 'current', exit 1 with the reason", chk.returncode == 1
+           and "freshness not verified" in chk.stdout and "fetch failed (fatal:" in chk.stdout and "freshness current" not in chk.stdout, chk.stdout)
+    git(cell, "remote", "remove", "origin")
+    chk = check_cli(cell)
+    expect("snapshot anchored to origin, no origin remote -> never 'current'", chk.returncode == 1
+           and "freshness not verified" in chk.stdout and "no origin remote" in chk.stdout and "freshness current" not in chk.stdout, chk.stdout)
+
+    # --- integration under a decided gate (the routine_work mandate is unresolved in this Cell)
+    cell = new_cell(tmp, "cell7")
+    write(cell, "TEAM-PROFILE.md", TEAM)
+    for i in range(1, 13):
+        write(cell, P[i], task(T[i]))
+    G = {i: f"GATE-20260101-01{i}" for i in range(1, 8)}
+    write(cell, f"human-gates/{G[1]}-integration.md", gate(G[1], "accepted", "material_scope_change", "human:mira", "2026-01-02",
+          f"Integrate {T[1]}, {T[5]}, {T[6]} and {T[10]} into main."))
+    write(cell, f"human-gates/{G[2]}-open.md", gate(G[2], "open", "material_scope_change", "null", "null", f"Integrate {T[2]}?"))
+    write(cell, f"human-gates/{G[3]}-unresolved-class.md", gate(G[3], "accepted", "priority_change", "human:mira", "2026-01-02",
+          f"Integrate {T[3]}."))
+    write(cell, f"human-gates/{G[4]}-not-entitled.md", gate(G[4], "accepted", "material_scope_change", "human:tarek", "2026-01-02",
+          f"Integrate {T[4]}."))
+    write(cell, f"human-gates/{G[5]}-before-the-mandate.md", gate(G[5], "accepted", "material_scope_change", "human:mira", "2025-12-31",
+          f"Integrate {T[9]}."))
+    write(cell, f"human-gates/{G[6]}-same-day.md", gate(G[6], "accepted", "material_scope_change", "human:mira", "2026-01-05",
+          f"Integrate {T[11]}."))
+    write(cell, f"human-gates/{G[7]}-day-after.md", gate(G[7], "accepted", "material_scope_change", "human:mira", "2026-01-06",
+          f"Integrate {T[12]}."))
+    commit(cell, "items and gates"); git(cell, "push", "-q", "origin", "main")
+    ref = lambda gid: {"decision_reference": gid}
+    merged(cell, T[11], "task/TASK-20260101-011-same-day", P[11], "out/11.txt", ref(G[6]), when="2026-01-05T12:00:00+0000")
+    merged(cell, T[12], "task/TASK-20260101-012-day-after", P[12], "out/12.txt", ref(G[7]), when="2026-01-05T12:00:00+0000")
+    merged(cell, T[1], "task/TASK-20260101-001-gated", P[1], "out/1.txt", ref(G[1]))
+    merged(cell, T[2], "task/TASK-20260101-002-open-gate", P[2], "out/2.txt", ref(G[2]))
+    merged(cell, T[3], "task/TASK-20260101-003-class", P[3], "out/3.txt", ref(G[3]))
+    merged(cell, T[4], "task/TASK-20260101-004-decider", P[4], "out/4.txt", ref(G[4]))
+    done_on_branch(cell, T[5], "task/TASK-20260101-005-not-merged", P[5], "out/5.txt", ref(G[1]))
+    merged(cell, T[6], "task/TASK-20260101-006-merge-message", P[6], "out/6.txt", message=f"merge 006 as decided in {G[1]}")
+    merged(cell, T[7], "task/TASK-20260101-007-not-named", P[7], "out/7.txt", ref(G[1]))
+    merged(cell, T[8], "task/TASK-20260101-008-no-reference", P[8], "out/8.txt")
+    merged(cell, T[9], "task/TASK-20260101-009-too-early", P[9], "out/9.txt", ref(G[5]))
+    done_on_branch(cell, T[10], "task/TASK-20260101-010-squash", P[10], "out/10.txt")
+    git(cell, "merge", "-q", "--squash", "task/TASK-20260101-010-squash")
+    squash = commit(cell, f"squash 010 as decided in {G[1]} (#10)")
+    git(cell, "push", "-q", "origin", "main")
+    names = ["001-gated", "002-open-gate", "003-class", "004-decider", "005-not-merged", "006-merge-message",
+             "007-not-named", "008-no-reference", "009-too-early", "010-squash", "011-same-day", "012-day-after"]
+    push(cell, *[f"task/TASK-20260101-{n}" for n in names])
+    git(cell, "fetch", "-q", "origin")
+    prs7 = tmp / "prs7.json"
+    prs7.write_text(json.dumps([{"number": 10, "state": "MERGED", "title": "010", "url": "u", "baseRefName": "main",
+                                 "headRefName": "task/TASK-20260101-010-squash", "mergedAt": "x", "mergeCommit": {"oid": squash},
+                                 "headRefOid": git(cell, "rev-parse", "task/TASK-20260101-010-squash")}]), encoding="utf-8")
+    s = state(cell, "--prs-json", str(prs7))
+    under, unresolved = "integrated_under_decided_gate", "integrated_while_mandate_unresolved"
+    r = run_of(s, T[1])
+    expect("record references an accepted gate that names the item -> integrated_under_decided_gate",
+           r["state"] == "integrated" and under in codes(r) and unresolved not in codes(r), r["state"] + str(codes(r)))
+    detail = next((f["detail"] for f in r["findings"] if f["code"] == under), "")
+    expect("the finding names gate, class, decider and day", all(x in detail for x in (G[1], "material_scope_change", "human:mira", "2026-01-02")), detail)
+    r = run_of(s, T[6])
+    expect("merge commit references the gate -> integrated_under_decided_gate", r["state"] == "integrated"
+           and under in codes(r) and unresolved not in codes(r), r["state"] + str(codes(r)))
+    r = run_of(s, T[10])
+    expect("squash commit of a merged pull request references the gate -> integrated_under_decided_gate",
+           r["state"] == "integrated" and under in codes(r) and unresolved not in codes(r), r["state"] + str(codes(r)))
+    for i, what, why in ((2, "gate still open", "gate_status is open"), (3, "gate class unresolved", "priority_change is unresolved"),
+                         (4, "decider not entitled for the class", "human:tarek was not entitled"),
+                         (7, "gate does not name the item", f"does not name {T[7]}"),
+                         (9, "decider not yet entitled on the decision day", "no entitled person on 2025-12-31")):
+        r = run_of(s, T[i])
+        detail = next((f["detail"] for f in r["findings"] if f["code"] == unresolved), "")
+        expect(f"{what} -> stays integrated_while_mandate_unresolved, with the reason", r["state"] == "integrated"
+               and unresolved in codes(r) and under not in codes(r) and why in detail, r["state"] + str(codes(r)) + detail)
+    r = run_of(s, T[11])
+    expect("gate decided on the day of the merge -> integrated_under_decided_gate", r["state"] == "integrated"
+           and under in codes(r) and unresolved not in codes(r), r["state"] + str(codes(r)))
+    r = run_of(s, T[12])
+    detail = next((f["detail"] for f in r["findings"] if f["code"] == unresolved), "")
+    expect("gate decided the day after the merge -> stays integrated_while_mandate_unresolved (gate_decided_after_merge)",
+           r["state"] == "integrated" and unresolved in codes(r) and under not in codes(r) and G[7] in detail
+           and "gate_decided_after_merge (decided on 2026-01-06, merged on 2026-01-05" in detail, r["state"] + str(codes(r)) + detail)
+    r = run_of(s, T[8])
+    expect("an accepted gate carries nothing that neither references it nor is named in it", r["state"] == "integrated"
+           and unresolved in codes(r) and under not in codes(r), r["state"] + str(codes(r)))
+    r = run_of(s, T[5])
+    expect("gate reference without an actual merge -> result on its branch, no gate finding, still waits for the mandate",
+           r["state"] == "result_on_branch" and under not in codes(r) and r["integration"]["waits_for_mandate"] is True,
+           r["state"] + str(codes(r)))
+    expect("the gate widens nothing: the class stays unresolved", s["governance"]["integration_owner"] == "unresolved"
+           and s["governance"]["integration_entitled"] == [], json.dumps(s["governance"]))
+    write(cell, "TEAM-PROFILE.md", TEAM.replace("\n  - human_id:", "\n- human_id:").replace("\n    ", "\n  "))
+    commit(cell, "participant list as the installer writes it"); git(cell, "push", "-q", "origin", "main")
+    r = run_of(state(cell, "--prs-json", str(prs7)), T[1])
+    expect("the same integration under a decided gate is found with the installer's participant list",
+           r["state"] == "integrated" and under in codes(r) and unresolved not in codes(r), r["state"] + str(codes(r)))
+
+    # --- the merge day: the pull request's mergedAt when pull request data is read, else the committer date
+    cell = new_cell(tmp, "cell9")
+    write(cell, "TEAM-PROFILE.md", TEAM)
+    write(cell, P[1], task(T[1]))
+    write(cell, "human-gates/GATE-20260120-001-integration.md", gate("GATE-20260120-001", "accepted", "material_scope_change",
+          "human:mira", "2026-01-20", f"Integrate {T[1]} into main."))
+    commit(cell, "item and gate"); git(cell, "push", "-q", "origin", "main")
+    merged(cell, T[1], "task/TASK-20260101-001-forward", P[1], "out/1.txt", {"decision_reference": "GATE-20260120-001"},
+           when="2026-02-01T12:00:00+0000")
+    merge_sha = git(cell, "rev-parse", "HEAD")
+    git(cell, "push", "-q", "origin", "main", "task/TASK-20260101-001-forward"); git(cell, "fetch", "-q", "origin")
+    prs9 = tmp / "prs9.json"
+    prs9.write_text(json.dumps([{"number": 31, "state": "MERGED", "title": "001", "url": "u", "baseRefName": "main",
+                                 "headRefName": "task/TASK-20260101-001-forward", "mergedAt": "2026-01-10T09:00:00Z",
+                                 "mergeCommit": {"oid": merge_sha},
+                                 "headRefOid": git(cell, "rev-parse", "task/TASK-20260101-001-forward")}]), encoding="utf-8")
+    r = run_of(state(cell, "--prs-json", str(prs9)), T[1])
+    detail = next((f["detail"] for f in r["findings"] if f["code"] == unresolved), "")
+    expect("a merge commit dated forward does not let a later gate cover it when the pull request says it was merged earlier",
+           r["state"] == "integrated" and under not in codes(r) and unresolved in codes(r)
+           and "gate_decided_after_merge (decided on 2026-01-20, merged on 2026-01-10" in detail
+           and "mergedAt of pull request #31" in detail, r["state"] + str(codes(r)) + detail)
+    r = run_of(state(cell, "--prs", "none"), T[1])
+    detail = next((f["detail"] for f in r["findings"] if f["code"] == under), "")
+    expect("without pull request data the committer date is the merge day (the documented limit)",
+           r["state"] == "integrated" and under in codes(r), r["state"] + str(codes(r)))
+    expect("the covering detail names the merge day and its source (committer date)",
+           "merge day 2026-02-01 (committer date)" in detail, detail)
+    prs9b = tmp / "prs9b.json"
+    prs9b.write_text(prs9.read_text(encoding="utf-8").replace("2026-01-10T09:00:00Z", "2026-01-25T09:00:00Z"), encoding="utf-8")
+    r = run_of(state(cell, "--prs-json", str(prs9b)), T[1])
+    detail = next((f["detail"] for f in r["findings"] if f["code"] == under), "")
+    expect("merged after the gate by the pull request's mergedAt: covered, and the detail names that day and source",
+           under in codes(r) and "merge day 2026-01-25 (mergedAt of pull request #31)" in detail, r["state"] + str(codes(r)) + detail)
+
+    # --- a colliding branch that main names as superseded
+    cell = new_cell(tmp, "cell8", routine="lead")
+    write(cell, "TEAM-PROFILE.md", TEAM)
+    old = {i: f"plan/TASK-20260101-00{i}-old" for i in range(1, 7)}
+    other = {i: f"work/TASK-20260101-00{i}-another-item.md" for i in range(1, 7)}
+    write(cell, P[1], task(T[1]).replace("work_status: open\n", f"work_status: open\nsupersedes: [{old[1]}]\n"))
+    for i in (2, 3, 4, 6):
+        write(cell, P[i], task(T[i]))
+    write(cell, P[5], task(T[5]).replace("work_status: open\n", "work_status: open\nsupersedes: [plan/some-other-branch]\n"))
+    write(cell, "human-gates/GATE-20260101-021-supersede.md", gate("GATE-20260101-021", "accepted", "material_scope_change",
+          "human:mira", "2026-01-02", "The earlier plan is superseded.", f"supersedes:\n  - {other[2]}\n  - {old[6]}\n"))
+    write(cell, "human-gates/GATE-20260101-022-supersede-open.md", gate("GATE-20260101-022", "open", "material_scope_change",
+          "null", "null", "Supersede the earlier plan?", f"supersedes: [{old[4]}]\n"))
+    commit(cell, "items and gates"); git(cell, "push", "-q", "origin", "main")
+    for i in range(1, 7):
+        git(cell, "checkout", "-q", "-b", old[i], "main")
+        write(cell, other[i], task(T[i])); commit(cell, f"second item under the ID {T[i]}")
+    git(cell, "checkout", "-q", "main")
+    done_on_branch(cell, T[6], "task/TASK-20260101-006-result", P[6], "out/6.txt")
+    push(cell, *old.values(), "task/TASK-20260101-006-result")
+    git(cell, "fetch", "-q", "origin")
+    s = state(cell, "--prs", "none")
+    r = run_of(s, T[1])
+    expect("main's work item names the colliding branch in supersedes -> superseded_branch, no lasting conflict",
+           r["state"] == "planned" and "superseded_branch" in codes(r) and "id_collision" not in codes(r), r["state"] + str(codes(r)))
+    r = run_of(s, T[2])
+    expect("an accepted gate names the colliding file in supersedes -> superseded_branch", r["state"] == "planned"
+           and "superseded_branch" in codes(r) and "id_collision" not in codes(r), r["state"] + str(codes(r)))
+    r = run_of(s, T[3])
+    expect("a genuine ID collision without such evidence stays conflicting_evidence", r["state"] == "conflicting_evidence"
+           and "id_collision" in codes(r) and "superseded_branch" not in codes(r), r["state"] + str(codes(r)))
+    r = run_of(s, T[4])
+    expect("a gate that is still open supersedes nothing", r["state"] == "conflicting_evidence" and "id_collision" in codes(r)
+           and "superseded_branch" not in codes(r), r["state"] + str(codes(r)))
+    r = run_of(s, T[5])
+    expect("supersedes naming another branch does not cover this one", r["state"] == "conflicting_evidence"
+           and "id_collision" in codes(r) and "superseded_branch" not in codes(r), r["state"] + str(codes(r)))
+    r = run_of(s, T[6])
+    expect("with the superseded branch set aside, the real result branch is read normally", r["state"] == "result_on_branch"
+           and "superseded_branch" in codes(r) and "task/TASK-20260101-006-result" in r["next_action"], r["state"] + str(codes(r)) + r["next_action"])
+    task_view = subprocess.run([sys.executable, str(TOOL), "--root", str(cell), "--task", T[1], "--prs", "none"],
+                               capture_output=True, text=True, env=ENV).stdout
+    expect("--task shows the superseded branch and what to do with it", "superseded_branch" in task_view
+           and "close or delete the branch" in task_view, task_view)
 
 
 def main() -> int:
@@ -408,6 +787,8 @@ def main() -> int:
         task_view = subprocess.run([sys.executable, str(TOOL), "--root", str(repo2), "--task", T[9], "--prs", "none"],
                                    capture_output=True, text=True, env=ENV).stdout
         expect("--task shows dependency status", f"depends on {T[1]}" in task_view, task_view)
+
+        practice_cases(tmp, T, P, r7)
 
     failed = RESULTS.count(False)
     print(f"SUMMARY: {len(RESULTS)} checks, {len(RESULTS) - failed} passed, {failed} failed")

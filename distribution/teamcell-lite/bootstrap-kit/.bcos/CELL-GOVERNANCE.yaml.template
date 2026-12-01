@@ -20,6 +20,13 @@
 # Change role staffing:  python3 scripts/cell-roles.py add-member / end-member
 #                        (a people_impacting decision; nobody adds themselves)
 #
+# The simplest shape needs no role: every decision is taken alone (one team
+# member) or jointly (two different team members consent). Its founding rules
+# are in templates/governance/ and are applied, after a preview, with
+#   python3 scripts/cell-roles.py apply-template duo|solo --confirmed-by human:<id>
+# Rules then change by proposal and a second person's consent (propose-rule,
+# approve-rule); `python3 scripts/cell-roles.py rules` shows them.
+#
 # Never pre-select a profile here. A human chooses it; an agent records
 # `selected_by: agent:<id>` only on that human's explicit instruction.
 

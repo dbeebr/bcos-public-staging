@@ -1,0 +1,1375 @@
+{
+ "contract": "teamcell-run-state",
+ "contract_version": "1",
+ "table": "freshness-cases",
+ "purpose": "Input -> expected verdict for the freshness rule of schemas/teamcell-run-state.schema.md (section Freshness). Every reader of a committed snapshot, in any language, must reach the same verdict for every case. scripts/test-run-state.py runs them against scripts/run-state.py.",
+ "watched_path_patterns": [
+  "^work/(?:TASK|WORK)-[^/]+\\.md$",
+  "^human-gates/GATE-[^/]+\\.md$",
+  "^\\.bcos/CELL-GOVERNANCE\\.yaml$"
+ ],
+ "input": {
+  "snapshot": "The committed snapshot, reduced to what the rule reads: anchor.ref, anchor.main_sha, anchor.branch_heads; runs[].branches[] only for a snapshot without anchor.branch_heads.",
+  "live.main": "What was read of the main ref the snapshot is anchored to. read: ok | unreadable. sha: its head. relation of that head to anchor.main_sha: identical | ahead (it contains the anchor) | behind | diverged. changed_paths: every path that differs between the anchor and the head; a renamed or moved file counts with both names, the old and the new (git: diff --no-renames; a compare answer that reports renames: filename and previous_filename); changed_paths_complete: false when the source cut the list off.",
+  "live.branches": "What was read of the branch heads. read: ok (every branch) | partial (a cut-off list) | unreadable. heads: branch name without a remote prefix -> head. The main branch may be among them and is ignored."
+ },
+ "expect": {
+  "status": "current | stale | unknown. unknown means: not verified, to be shown as such and never as current.",
+  "main": "same | moved_unwatched | moved_watched | diverged | unknown",
+  "changed_paths": "the watched paths among live.main.changed_paths",
+  "branches": "moved, gone, unlisted: branch names, compared as sets",
+  "reasons": "the reason codes scripts/run-state.py --check names, compared as a set; a reader may word them differently"
+ },
+ "cases": [
+  {
+   "id": "current-nothing-moved",
+   "title": "Main and every branch are where the snapshot saw them.",
+   "snapshot": {
+    "anchor": {
+     "ref": "origin/main",
+     "main_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "branch_heads": {
+      "task/TASK-20260101-001-result": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "plan/TASK-20260101-002-next": "cccccccccccccccccccccccccccccccccccccccc"
+     }
+    }
+   },
+   "live": {
+    "main": {
+     "read": "ok",
+     "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "relation": "identical",
+     "changed_paths": [],
+     "changed_paths_complete": true
+    },
+    "branches": {
+     "read": "ok",
+     "heads": {
+      "task/TASK-20260101-001-result": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "plan/TASK-20260101-002-next": "cccccccccccccccccccccccccccccccccccccccc"
+     }
+    }
+   },
+   "expect": {
+    "status": "current",
+    "main": "same",
+    "changed_paths": [],
+    "branches": {
+     "moved": [],
+     "gone": [],
+     "unlisted": []
+    },
+    "reasons": []
+   }
+  },
+  {
+   "id": "current-main-moved-unwatched",
+   "title": "Main moved, but only by the snapshot commit and other unwatched paths.",
+   "snapshot": {
+    "anchor": {
+     "ref": "origin/main",
+     "main_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "branch_heads": {
+      "task/TASK-20260101-001-result": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "plan/TASK-20260101-002-next": "cccccccccccccccccccccccccccccccccccccccc"
+     }
+    }
+   },
+   "live": {
+    "main": {
+     "read": "ok",
+     "sha": "dddddddddddddddddddddddddddddddddddddddd",
+     "relation": "ahead",
+     "changed_paths": [
+      "reports/state/RUN-STATE.json",
+      "reports/state/RUN-STATE.md",
+      "docs/notes.md"
+     ],
+     "changed_paths_complete": true
+    },
+    "branches": {
+     "read": "ok",
+     "heads": {
+      "task/TASK-20260101-001-result": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "plan/TASK-20260101-002-next": "cccccccccccccccccccccccccccccccccccccccc"
+     }
+    }
+   },
+   "expect": {
+    "status": "current",
+    "main": "moved_unwatched",
+    "changed_paths": [],
+    "branches": {
+     "moved": [],
+     "gone": [],
+     "unlisted": []
+    },
+    "reasons": []
+   }
+  },
+  {
+   "id": "current-lookalike-paths-are-not-watched",
+   "title": "Files that only resemble watched paths do not count.",
+   "snapshot": {
+    "anchor": {
+     "ref": "origin/main",
+     "main_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "branch_heads": {
+      "task/TASK-20260101-001-result": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "plan/TASK-20260101-002-next": "cccccccccccccccccccccccccccccccccccccccc"
+     }
+    }
+   },
+   "live": {
+    "main": {
+     "read": "ok",
+     "sha": "dddddddddddddddddddddddddddddddddddddddd",
+     "relation": "ahead",
+     "changed_paths": [
+      "work/README.md",
+      "work/TEMPLATE.task.md",
+      "work/TASK-20260101-001-fixture/notes.md",
+      "human-gates/README.md",
+      "human-gates/TEMPLATE.human-gate.md",
+      ".bcos/CELL-GOVERNANCE.yaml.template",
+      "history/work/TASK-20260101-001-fixture.md"
+     ],
+     "changed_paths_complete": true
+    },
+    "branches": {
+     "read": "ok",
+     "heads": {
+      "task/TASK-20260101-001-result": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "plan/TASK-20260101-002-next": "cccccccccccccccccccccccccccccccccccccccc"
+     }
+    }
+   },
+   "expect": {
+    "status": "current",
+    "main": "moved_unwatched",
+    "changed_paths": [],
+    "branches": {
+     "moved": [],
+     "gone": [],
+     "unlisted": []
+    },
+    "reasons": []
+   }
+  },
+  {
+   "id": "current-main-branch-among-the-heads",
+   "title": "A branch listing that also returns main itself: main is never an unlisted branch.",
+   "snapshot": {
+    "anchor": {
+     "ref": "origin/main",
+     "main_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "branch_heads": {
+      "task/TASK-20260101-001-result": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "plan/TASK-20260101-002-next": "cccccccccccccccccccccccccccccccccccccccc"
+     }
+    }
+   },
+   "live": {
+    "main": {
+     "read": "ok",
+     "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "relation": "identical",
+     "changed_paths": [],
+     "changed_paths_complete": true
+    },
+    "branches": {
+     "read": "ok",
+     "heads": {
+      "main": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "task/TASK-20260101-001-result": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "plan/TASK-20260101-002-next": "cccccccccccccccccccccccccccccccccccccccc"
+     }
+    }
+   },
+   "expect": {
+    "status": "current",
+    "main": "same",
+    "changed_paths": [],
+    "branches": {
+     "moved": [],
+     "gone": [],
+     "unlisted": []
+    },
+    "reasons": []
+   }
+  },
+  {
+   "id": "current-no-branches",
+   "title": "A snapshot with an empty branch list and no branch in the repository.",
+   "snapshot": {
+    "anchor": {
+     "ref": "origin/main",
+     "main_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "branch_heads": {}
+    }
+   },
+   "live": {
+    "main": {
+     "read": "ok",
+     "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "relation": "identical",
+     "changed_paths": [],
+     "changed_paths_complete": true
+    },
+    "branches": {
+     "read": "ok",
+     "heads": {}
+    }
+   },
+   "expect": {
+    "status": "current",
+    "main": "same",
+    "changed_paths": [],
+    "branches": {
+     "moved": [],
+     "gone": [],
+     "unlisted": []
+    },
+    "reasons": []
+   }
+  },
+  {
+   "id": "stale-work-item-changed-on-main",
+   "title": "A work item changed on main after the anchor.",
+   "snapshot": {
+    "anchor": {
+     "ref": "origin/main",
+     "main_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "branch_heads": {
+      "task/TASK-20260101-001-result": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "plan/TASK-20260101-002-next": "cccccccccccccccccccccccccccccccccccccccc"
+     }
+    }
+   },
+   "live": {
+    "main": {
+     "read": "ok",
+     "sha": "dddddddddddddddddddddddddddddddddddddddd",
+     "relation": "ahead",
+     "changed_paths": [
+      "docs/notes.md",
+      "work/TASK-20260101-001-fixture.md"
+     ],
+     "changed_paths_complete": true
+    },
+    "branches": {
+     "read": "ok",
+     "heads": {
+      "task/TASK-20260101-001-result": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "plan/TASK-20260101-002-next": "cccccccccccccccccccccccccccccccccccccccc"
+     }
+    }
+   },
+   "expect": {
+    "status": "stale",
+    "main": "moved_watched",
+    "changed_paths": [
+     "work/TASK-20260101-001-fixture.md"
+    ],
+    "branches": {
+     "moved": [],
+     "gone": [],
+     "unlisted": []
+    },
+    "reasons": [
+     "watched_path_changed"
+    ]
+   }
+  },
+  {
+   "id": "stale-gate-changed-on-main",
+   "title": "A gate changed on main after the anchor.",
+   "snapshot": {
+    "anchor": {
+     "ref": "origin/main",
+     "main_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "branch_heads": {
+      "task/TASK-20260101-001-result": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "plan/TASK-20260101-002-next": "cccccccccccccccccccccccccccccccccccccccc"
+     }
+    }
+   },
+   "live": {
+    "main": {
+     "read": "ok",
+     "sha": "dddddddddddddddddddddddddddddddddddddddd",
+     "relation": "ahead",
+     "changed_paths": [
+      "human-gates/GATE-20260101-001-decision.md"
+     ],
+     "changed_paths_complete": true
+    },
+    "branches": {
+     "read": "ok",
+     "heads": {
+      "task/TASK-20260101-001-result": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "plan/TASK-20260101-002-next": "cccccccccccccccccccccccccccccccccccccccc"
+     }
+    }
+   },
+   "expect": {
+    "status": "stale",
+    "main": "moved_watched",
+    "changed_paths": [
+     "human-gates/GATE-20260101-001-decision.md"
+    ],
+    "branches": {
+     "moved": [],
+     "gone": [],
+     "unlisted": []
+    },
+    "reasons": [
+     "watched_path_changed"
+    ]
+   }
+  },
+  {
+   "id": "stale-role-table-changed-on-main",
+   "title": "The role table changed on main after the anchor.",
+   "snapshot": {
+    "anchor": {
+     "ref": "origin/main",
+     "main_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "branch_heads": {
+      "task/TASK-20260101-001-result": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "plan/TASK-20260101-002-next": "cccccccccccccccccccccccccccccccccccccccc"
+     }
+    }
+   },
+   "live": {
+    "main": {
+     "read": "ok",
+     "sha": "dddddddddddddddddddddddddddddddddddddddd",
+     "relation": "ahead",
+     "changed_paths": [
+      ".bcos/CELL-GOVERNANCE.yaml"
+     ],
+     "changed_paths_complete": true
+    },
+    "branches": {
+     "read": "ok",
+     "heads": {
+      "task/TASK-20260101-001-result": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "plan/TASK-20260101-002-next": "cccccccccccccccccccccccccccccccccccccccc"
+     }
+    }
+   },
+   "expect": {
+    "status": "stale",
+    "main": "moved_watched",
+    "changed_paths": [
+     ".bcos/CELL-GOVERNANCE.yaml"
+    ],
+    "branches": {
+     "moved": [],
+     "gone": [],
+     "unlisted": []
+    },
+    "reasons": [
+     "watched_path_changed"
+    ]
+   }
+  },
+  {
+   "id": "stale-work-item-renamed-out-of-the-watched-set",
+   "title": "A work item was moved out of the watched set on main (archived): the rename lists both names, the old one is watched.",
+   "snapshot": {
+    "anchor": {
+     "ref": "origin/main",
+     "main_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "branch_heads": {
+      "task/TASK-20260101-001-result": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "plan/TASK-20260101-002-next": "cccccccccccccccccccccccccccccccccccccccc"
+     }
+    }
+   },
+   "live": {
+    "main": {
+     "read": "ok",
+     "sha": "dddddddddddddddddddddddddddddddddddddddd",
+     "relation": "ahead",
+     "changed_paths": [
+      "work/TASK-20260101-001-fixture.md",
+      "work/archive/TASK-20260101-001-fixture.md"
+     ],
+     "changed_paths_complete": true
+    },
+    "branches": {
+     "read": "ok",
+     "heads": {
+      "task/TASK-20260101-001-result": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "plan/TASK-20260101-002-next": "cccccccccccccccccccccccccccccccccccccccc"
+     }
+    }
+   },
+   "expect": {
+    "status": "stale",
+    "main": "moved_watched",
+    "changed_paths": [
+     "work/TASK-20260101-001-fixture.md"
+    ],
+    "branches": {
+     "moved": [],
+     "gone": [],
+     "unlisted": []
+    },
+    "reasons": [
+     "watched_path_changed"
+    ]
+   }
+  },
+  {
+   "id": "stale-open-gate-renamed-into-an-archive",
+   "title": "A gate the snapshot lists as open was moved into an archive folder on main: its old name is a watched path.",
+   "snapshot": {
+    "anchor": {
+     "ref": "origin/main",
+     "main_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "branch_heads": {
+      "task/TASK-20260101-001-result": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "plan/TASK-20260101-002-next": "cccccccccccccccccccccccccccccccccccccccc"
+     }
+    }
+   },
+   "live": {
+    "main": {
+     "read": "ok",
+     "sha": "dddddddddddddddddddddddddddddddddddddddd",
+     "relation": "ahead",
+     "changed_paths": [
+      "human-gates/GATE-20260101-001-decision.md",
+      "human-gates/archive/GATE-20260101-001-decision.md"
+     ],
+     "changed_paths_complete": true
+    },
+    "branches": {
+     "read": "ok",
+     "heads": {
+      "task/TASK-20260101-001-result": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "plan/TASK-20260101-002-next": "cccccccccccccccccccccccccccccccccccccccc"
+     }
+    }
+   },
+   "expect": {
+    "status": "stale",
+    "main": "moved_watched",
+    "changed_paths": [
+     "human-gates/GATE-20260101-001-decision.md"
+    ],
+    "branches": {
+     "moved": [],
+     "gone": [],
+     "unlisted": []
+    },
+    "reasons": [
+     "watched_path_changed"
+    ]
+   }
+  },
+  {
+   "id": "current-rename-between-unwatched-paths",
+   "title": "A rename between two unwatched paths keeps the snapshot current: neither name is watched.",
+   "snapshot": {
+    "anchor": {
+     "ref": "origin/main",
+     "main_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "branch_heads": {
+      "task/TASK-20260101-001-result": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "plan/TASK-20260101-002-next": "cccccccccccccccccccccccccccccccccccccccc"
+     }
+    }
+   },
+   "live": {
+    "main": {
+     "read": "ok",
+     "sha": "dddddddddddddddddddddddddddddddddddddddd",
+     "relation": "ahead",
+     "changed_paths": [
+      "docs/notes.md",
+      "docs/archive/notes.md"
+     ],
+     "changed_paths_complete": true
+    },
+    "branches": {
+     "read": "ok",
+     "heads": {
+      "task/TASK-20260101-001-result": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "plan/TASK-20260101-002-next": "cccccccccccccccccccccccccccccccccccccccc"
+     }
+    }
+   },
+   "expect": {
+    "status": "current",
+    "main": "moved_unwatched",
+    "changed_paths": [],
+    "branches": {
+     "moved": [],
+     "gone": [],
+     "unlisted": []
+    },
+    "reasons": []
+   }
+  },
+  {
+   "id": "stale-branch-head-moved",
+   "title": "A listed branch has another head.",
+   "snapshot": {
+    "anchor": {
+     "ref": "origin/main",
+     "main_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "branch_heads": {
+      "task/TASK-20260101-001-result": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "plan/TASK-20260101-002-next": "cccccccccccccccccccccccccccccccccccccccc"
+     }
+    }
+   },
+   "live": {
+    "main": {
+     "read": "ok",
+     "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "relation": "identical",
+     "changed_paths": [],
+     "changed_paths_complete": true
+    },
+    "branches": {
+     "read": "ok",
+     "heads": {
+      "task/TASK-20260101-001-result": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+      "plan/TASK-20260101-002-next": "cccccccccccccccccccccccccccccccccccccccc"
+     }
+    }
+   },
+   "expect": {
+    "status": "stale",
+    "main": "same",
+    "changed_paths": [],
+    "branches": {
+     "moved": [
+      "task/TASK-20260101-001-result"
+     ],
+     "gone": [],
+     "unlisted": []
+    },
+    "reasons": [
+     "branch_moved"
+    ]
+   }
+  },
+  {
+   "id": "stale-listed-branch-gone",
+   "title": "A listed branch no longer exists.",
+   "snapshot": {
+    "anchor": {
+     "ref": "origin/main",
+     "main_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "branch_heads": {
+      "task/TASK-20260101-001-result": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "plan/TASK-20260101-002-next": "cccccccccccccccccccccccccccccccccccccccc"
+     }
+    }
+   },
+   "live": {
+    "main": {
+     "read": "ok",
+     "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "relation": "identical",
+     "changed_paths": [],
+     "changed_paths_complete": true
+    },
+    "branches": {
+     "read": "ok",
+     "heads": {
+      "task/TASK-20260101-001-result": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+     }
+    }
+   },
+   "expect": {
+    "status": "stale",
+    "main": "same",
+    "changed_paths": [],
+    "branches": {
+     "moved": [],
+     "gone": [
+      "plan/TASK-20260101-002-next"
+     ],
+     "unlisted": []
+    },
+    "reasons": [
+     "branch_gone"
+    ]
+   }
+  },
+  {
+   "id": "stale-new-task-branch",
+   "title": "A branch named for a work item exists that the snapshot does not list.",
+   "snapshot": {
+    "anchor": {
+     "ref": "origin/main",
+     "main_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "branch_heads": {
+      "task/TASK-20260101-001-result": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "plan/TASK-20260101-002-next": "cccccccccccccccccccccccccccccccccccccccc"
+     }
+    }
+   },
+   "live": {
+    "main": {
+     "read": "ok",
+     "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "relation": "identical",
+     "changed_paths": [],
+     "changed_paths_complete": true
+    },
+    "branches": {
+     "read": "ok",
+     "heads": {
+      "task/TASK-20260101-001-result": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "plan/TASK-20260101-002-next": "cccccccccccccccccccccccccccccccccccccccc",
+      "task/TASK-20260101-003-new": "ffffffffffffffffffffffffffffffffffffffff"
+     }
+    }
+   },
+   "expect": {
+    "status": "stale",
+    "main": "same",
+    "changed_paths": [],
+    "branches": {
+     "moved": [],
+     "gone": [],
+     "unlisted": [
+      "task/TASK-20260101-003-new"
+     ]
+    },
+    "reasons": [
+     "branch_unlisted"
+    ]
+   }
+  },
+  {
+   "id": "stale-new-branch-any-name",
+   "title": "With anchor.branch_heads every unlisted branch counts, whatever its name: it may change a work item.",
+   "snapshot": {
+    "anchor": {
+     "ref": "origin/main",
+     "main_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "branch_heads": {
+      "task/TASK-20260101-001-result": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "plan/TASK-20260101-002-next": "cccccccccccccccccccccccccccccccccccccccc"
+     }
+    }
+   },
+   "live": {
+    "main": {
+     "read": "ok",
+     "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "relation": "identical",
+     "changed_paths": [],
+     "changed_paths_complete": true
+    },
+    "branches": {
+     "read": "ok",
+     "heads": {
+      "task/TASK-20260101-001-result": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "plan/TASK-20260101-002-next": "cccccccccccccccccccccccccccccccccccccccc",
+      "feature/new": "ffffffffffffffffffffffffffffffffffffffff"
+     }
+    }
+   },
+   "expect": {
+    "status": "stale",
+    "main": "same",
+    "changed_paths": [],
+    "branches": {
+     "moved": [],
+     "gone": [],
+     "unlisted": [
+      "feature/new"
+     ]
+    },
+    "reasons": [
+     "branch_unlisted"
+    ]
+   }
+  },
+  {
+   "id": "stale-first-branch-after-empty-list",
+   "title": "The snapshot listed no branch; now there is one.",
+   "snapshot": {
+    "anchor": {
+     "ref": "origin/main",
+     "main_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "branch_heads": {}
+    }
+   },
+   "live": {
+    "main": {
+     "read": "ok",
+     "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "relation": "identical",
+     "changed_paths": [],
+     "changed_paths_complete": true
+    },
+    "branches": {
+     "read": "ok",
+     "heads": {
+      "feature/new": "ffffffffffffffffffffffffffffffffffffffff"
+     }
+    }
+   },
+   "expect": {
+    "status": "stale",
+    "main": "same",
+    "changed_paths": [],
+    "branches": {
+     "moved": [],
+     "gone": [],
+     "unlisted": [
+      "feature/new"
+     ]
+    },
+    "reasons": [
+     "branch_unlisted"
+    ]
+   }
+  },
+  {
+   "id": "stale-several-reasons",
+   "title": "Main changed a watched path, one branch moved, one is gone, one is new.",
+   "snapshot": {
+    "anchor": {
+     "ref": "origin/main",
+     "main_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "branch_heads": {
+      "task/TASK-20260101-001-result": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "plan/TASK-20260101-002-next": "cccccccccccccccccccccccccccccccccccccccc"
+     }
+    }
+   },
+   "live": {
+    "main": {
+     "read": "ok",
+     "sha": "dddddddddddddddddddddddddddddddddddddddd",
+     "relation": "ahead",
+     "changed_paths": [
+      "work/TASK-20260101-001-fixture.md"
+     ],
+     "changed_paths_complete": true
+    },
+    "branches": {
+     "read": "ok",
+     "heads": {
+      "task/TASK-20260101-001-result": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+      "task/TASK-20260101-003-new": "ffffffffffffffffffffffffffffffffffffffff"
+     }
+    }
+   },
+   "expect": {
+    "status": "stale",
+    "main": "moved_watched",
+    "changed_paths": [
+     "work/TASK-20260101-001-fixture.md"
+    ],
+    "branches": {
+     "moved": [
+      "task/TASK-20260101-001-result"
+     ],
+     "gone": [
+      "plan/TASK-20260101-002-next"
+     ],
+     "unlisted": [
+      "task/TASK-20260101-003-new"
+     ]
+    },
+    "reasons": [
+     "watched_path_changed",
+     "branch_moved",
+     "branch_gone",
+     "branch_unlisted"
+    ]
+   }
+  },
+  {
+   "id": "stale-anchor-not-in-main",
+   "title": "Main no longer contains the anchor (history rewritten or another line). Branches are not compared.",
+   "snapshot": {
+    "anchor": {
+     "ref": "origin/main",
+     "main_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "branch_heads": {
+      "task/TASK-20260101-001-result": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "plan/TASK-20260101-002-next": "cccccccccccccccccccccccccccccccccccccccc"
+     }
+    }
+   },
+   "live": {
+    "main": {
+     "read": "ok",
+     "sha": "dddddddddddddddddddddddddddddddddddddddd",
+     "relation": "diverged"
+    },
+    "branches": {
+     "read": "ok",
+     "heads": {
+      "task/TASK-20260101-001-result": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "plan/TASK-20260101-002-next": "cccccccccccccccccccccccccccccccccccccccc"
+     }
+    }
+   },
+   "expect": {
+    "status": "stale",
+    "main": "diverged",
+    "changed_paths": [],
+    "branches": {
+     "moved": [],
+     "gone": [],
+     "unlisted": []
+    },
+    "reasons": [
+     "anchor_not_in_main"
+    ]
+   }
+  },
+  {
+   "id": "stale-main-behind-anchor",
+   "title": "The main that was read is older than the anchor. Treated like a main that does not contain it.",
+   "snapshot": {
+    "anchor": {
+     "ref": "origin/main",
+     "main_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "branch_heads": {
+      "task/TASK-20260101-001-result": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "plan/TASK-20260101-002-next": "cccccccccccccccccccccccccccccccccccccccc"
+     }
+    }
+   },
+   "live": {
+    "main": {
+     "read": "ok",
+     "sha": "dddddddddddddddddddddddddddddddddddddddd",
+     "relation": "behind"
+    },
+    "branches": {
+     "read": "ok",
+     "heads": {
+      "task/TASK-20260101-001-result": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "plan/TASK-20260101-002-next": "cccccccccccccccccccccccccccccccccccccccc"
+     }
+    }
+   },
+   "expect": {
+    "status": "stale",
+    "main": "diverged",
+    "changed_paths": [],
+    "branches": {
+     "moved": [],
+     "gone": [],
+     "unlisted": []
+    },
+    "reasons": [
+     "anchor_not_in_main"
+    ]
+   }
+  },
+  {
+   "id": "unknown-main-unreadable",
+   "title": "Main could not be read or compared (access gap). Never current.",
+   "snapshot": {
+    "anchor": {
+     "ref": "origin/main",
+     "main_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "branch_heads": {
+      "task/TASK-20260101-001-result": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "plan/TASK-20260101-002-next": "cccccccccccccccccccccccccccccccccccccccc"
+     }
+    }
+   },
+   "live": {
+    "main": {
+     "read": "unreadable"
+    },
+    "branches": {
+     "read": "ok",
+     "heads": {
+      "task/TASK-20260101-001-result": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "plan/TASK-20260101-002-next": "cccccccccccccccccccccccccccccccccccccccc"
+     }
+    }
+   },
+   "expect": {
+    "status": "unknown",
+    "main": "unknown",
+    "changed_paths": [],
+    "branches": {
+     "moved": [],
+     "gone": [],
+     "unlisted": []
+    },
+    "reasons": [
+     "main_unreadable"
+    ]
+   }
+  },
+  {
+   "id": "unknown-nothing-readable",
+   "title": "Neither main nor the branches could be read (failed fetch, no remote).",
+   "snapshot": {
+    "anchor": {
+     "ref": "origin/main",
+     "main_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "branch_heads": {
+      "task/TASK-20260101-001-result": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "plan/TASK-20260101-002-next": "cccccccccccccccccccccccccccccccccccccccc"
+     }
+    }
+   },
+   "live": {
+    "main": {
+     "read": "unreadable"
+    },
+    "branches": {
+     "read": "unreadable"
+    }
+   },
+   "expect": {
+    "status": "unknown",
+    "main": "unknown",
+    "changed_paths": [],
+    "branches": {
+     "moved": [],
+     "gone": [],
+     "unlisted": []
+    },
+    "reasons": [
+     "main_unreadable"
+    ]
+   }
+  },
+  {
+   "id": "unknown-branches-unreadable",
+   "title": "Main is unchanged, but the branches could not be read. Never current.",
+   "snapshot": {
+    "anchor": {
+     "ref": "origin/main",
+     "main_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "branch_heads": {
+      "task/TASK-20260101-001-result": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "plan/TASK-20260101-002-next": "cccccccccccccccccccccccccccccccccccccccc"
+     }
+    }
+   },
+   "live": {
+    "main": {
+     "read": "ok",
+     "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "relation": "identical",
+     "changed_paths": [],
+     "changed_paths_complete": true
+    },
+    "branches": {
+     "read": "unreadable"
+    }
+   },
+   "expect": {
+    "status": "unknown",
+    "main": "same",
+    "changed_paths": [],
+    "branches": {
+     "moved": [],
+     "gone": [],
+     "unlisted": []
+    },
+    "reasons": [
+     "branches_unreadable"
+    ]
+   }
+  },
+  {
+   "id": "stale-watched-change-although-branches-unreadable",
+   "title": "Evidence of a change holds even when the branches are unreadable.",
+   "snapshot": {
+    "anchor": {
+     "ref": "origin/main",
+     "main_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "branch_heads": {
+      "task/TASK-20260101-001-result": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "plan/TASK-20260101-002-next": "cccccccccccccccccccccccccccccccccccccccc"
+     }
+    }
+   },
+   "live": {
+    "main": {
+     "read": "ok",
+     "sha": "dddddddddddddddddddddddddddddddddddddddd",
+     "relation": "ahead",
+     "changed_paths": [
+      "work/TASK-20260101-001-fixture.md"
+     ],
+     "changed_paths_complete": true
+    },
+    "branches": {
+     "read": "unreadable"
+    }
+   },
+   "expect": {
+    "status": "stale",
+    "main": "moved_watched",
+    "changed_paths": [
+     "work/TASK-20260101-001-fixture.md"
+    ],
+    "branches": {
+     "moved": [],
+     "gone": [],
+     "unlisted": []
+    },
+    "reasons": [
+     "watched_path_changed",
+     "branches_unreadable"
+    ]
+   }
+  },
+  {
+   "id": "unknown-branch-list-partial",
+   "title": "Only a part of the branches was read and nothing in it changed: gone and new branches cannot be ruled out.",
+   "snapshot": {
+    "anchor": {
+     "ref": "origin/main",
+     "main_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "branch_heads": {
+      "task/TASK-20260101-001-result": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "plan/TASK-20260101-002-next": "cccccccccccccccccccccccccccccccccccccccc"
+     }
+    }
+   },
+   "live": {
+    "main": {
+     "read": "ok",
+     "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "relation": "identical",
+     "changed_paths": [],
+     "changed_paths_complete": true
+    },
+    "branches": {
+     "read": "partial",
+     "heads": {
+      "task/TASK-20260101-001-result": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+     }
+    }
+   },
+   "expect": {
+    "status": "unknown",
+    "main": "same",
+    "changed_paths": [],
+    "branches": {
+     "moved": [],
+     "gone": [],
+     "unlisted": []
+    },
+    "reasons": [
+     "branches_truncated"
+    ]
+   }
+  },
+  {
+   "id": "stale-moved-branch-in-a-partial-list",
+   "title": "A moved head is evidence even in a partial list; a missing branch is not called gone.",
+   "snapshot": {
+    "anchor": {
+     "ref": "origin/main",
+     "main_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "branch_heads": {
+      "task/TASK-20260101-001-result": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "plan/TASK-20260101-002-next": "cccccccccccccccccccccccccccccccccccccccc"
+     }
+    }
+   },
+   "live": {
+    "main": {
+     "read": "ok",
+     "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "relation": "identical",
+     "changed_paths": [],
+     "changed_paths_complete": true
+    },
+    "branches": {
+     "read": "partial",
+     "heads": {
+      "task/TASK-20260101-001-result": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+      "feature/new": "ffffffffffffffffffffffffffffffffffffffff"
+     }
+    }
+   },
+   "expect": {
+    "status": "stale",
+    "main": "same",
+    "changed_paths": [],
+    "branches": {
+     "moved": [
+      "task/TASK-20260101-001-result"
+     ],
+     "gone": [],
+     "unlisted": []
+    },
+    "reasons": [
+     "branch_moved",
+     "branches_truncated"
+    ]
+   }
+  },
+  {
+   "id": "unknown-changed-paths-truncated",
+   "title": "The list of changed paths is cut off and shows no watched path: a watched change cannot be ruled out.",
+   "snapshot": {
+    "anchor": {
+     "ref": "origin/main",
+     "main_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "branch_heads": {
+      "task/TASK-20260101-001-result": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "plan/TASK-20260101-002-next": "cccccccccccccccccccccccccccccccccccccccc"
+     }
+    }
+   },
+   "live": {
+    "main": {
+     "read": "ok",
+     "sha": "dddddddddddddddddddddddddddddddddddddddd",
+     "relation": "ahead",
+     "changed_paths": [
+      "docs/a.md",
+      "docs/b.md"
+     ],
+     "changed_paths_complete": false
+    },
+    "branches": {
+     "read": "ok",
+     "heads": {
+      "task/TASK-20260101-001-result": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "plan/TASK-20260101-002-next": "cccccccccccccccccccccccccccccccccccccccc"
+     }
+    }
+   },
+   "expect": {
+    "status": "unknown",
+    "main": "unknown",
+    "changed_paths": [],
+    "branches": {
+     "moved": [],
+     "gone": [],
+     "unlisted": []
+    },
+    "reasons": [
+     "changed_paths_truncated"
+    ]
+   }
+  },
+  {
+   "id": "stale-watched-path-in-a-truncated-list",
+   "title": "A watched path in a cut-off list is still evidence.",
+   "snapshot": {
+    "anchor": {
+     "ref": "origin/main",
+     "main_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "branch_heads": {
+      "task/TASK-20260101-001-result": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "plan/TASK-20260101-002-next": "cccccccccccccccccccccccccccccccccccccccc"
+     }
+    }
+   },
+   "live": {
+    "main": {
+     "read": "ok",
+     "sha": "dddddddddddddddddddddddddddddddddddddddd",
+     "relation": "ahead",
+     "changed_paths": [
+      "docs/a.md",
+      "work/TASK-20260101-001-fixture.md"
+     ],
+     "changed_paths_complete": false
+    },
+    "branches": {
+     "read": "ok",
+     "heads": {
+      "task/TASK-20260101-001-result": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "plan/TASK-20260101-002-next": "cccccccccccccccccccccccccccccccccccccccc"
+     }
+    }
+   },
+   "expect": {
+    "status": "stale",
+    "main": "moved_watched",
+    "changed_paths": [
+     "work/TASK-20260101-001-fixture.md"
+    ],
+    "branches": {
+     "moved": [],
+     "gone": [],
+     "unlisted": []
+    },
+    "reasons": [
+     "watched_path_changed"
+    ]
+   }
+  },
+  {
+   "id": "legacy-current-other-branch-ignored",
+   "title": "A snapshot without anchor.branch_heads: the branches its runs name are compared; a new branch counts only when it carries a work item ID.",
+   "snapshot": {
+    "anchor": {
+     "ref": "origin/main",
+     "main_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    "runs": [
+     {
+      "task_id": "TASK-20260101-001",
+      "title": "Fixture",
+      "state": "result_on_branch",
+      "branches": [
+       {
+        "ref": "origin/task/TASK-20260101-001-result",
+        "head_sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+       }
+      ]
+     }
+    ]
+   },
+   "live": {
+    "main": {
+     "read": "ok",
+     "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "relation": "identical",
+     "changed_paths": [],
+     "changed_paths_complete": true
+    },
+    "branches": {
+     "read": "ok",
+     "heads": {
+      "task/TASK-20260101-001-result": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "feature/new": "ffffffffffffffffffffffffffffffffffffffff"
+     }
+    }
+   },
+   "expect": {
+    "status": "current",
+    "main": "same",
+    "changed_paths": [],
+    "branches": {
+     "moved": [],
+     "gone": [],
+     "unlisted": []
+    },
+    "reasons": []
+   }
+  },
+  {
+   "id": "legacy-stale-new-task-branch",
+   "title": "A snapshot without anchor.branch_heads and a new branch named for a work item.",
+   "snapshot": {
+    "anchor": {
+     "ref": "origin/main",
+     "main_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    "runs": [
+     {
+      "task_id": "TASK-20260101-001",
+      "title": "Fixture",
+      "state": "result_on_branch",
+      "branches": [
+       {
+        "ref": "origin/task/TASK-20260101-001-result",
+        "head_sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+       }
+      ]
+     }
+    ]
+   },
+   "live": {
+    "main": {
+     "read": "ok",
+     "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "relation": "identical",
+     "changed_paths": [],
+     "changed_paths_complete": true
+    },
+    "branches": {
+     "read": "ok",
+     "heads": {
+      "task/TASK-20260101-001-result": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "task/TASK-20260101-003-new": "ffffffffffffffffffffffffffffffffffffffff"
+     }
+    }
+   },
+   "expect": {
+    "status": "stale",
+    "main": "same",
+    "changed_paths": [],
+    "branches": {
+     "moved": [],
+     "gone": [],
+     "unlisted": [
+      "task/TASK-20260101-003-new"
+     ]
+    },
+    "reasons": [
+     "branch_unlisted"
+    ]
+   }
+  },
+  {
+   "id": "legacy-stale-run-branch-moved",
+   "title": "A snapshot without anchor.branch_heads whose run branch moved.",
+   "snapshot": {
+    "anchor": {
+     "ref": "origin/main",
+     "main_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    "runs": [
+     {
+      "task_id": "TASK-20260101-001",
+      "title": "Fixture",
+      "state": "result_on_branch",
+      "branches": [
+       {
+        "ref": "origin/task/TASK-20260101-001-result",
+        "head_sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+       }
+      ]
+     }
+    ]
+   },
+   "live": {
+    "main": {
+     "read": "ok",
+     "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "relation": "identical",
+     "changed_paths": [],
+     "changed_paths_complete": true
+    },
+    "branches": {
+     "read": "ok",
+     "heads": {
+      "task/TASK-20260101-001-result": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+     }
+    }
+   },
+   "expect": {
+    "status": "stale",
+    "main": "same",
+    "changed_paths": [],
+    "branches": {
+     "moved": [
+      "task/TASK-20260101-001-result"
+     ],
+     "gone": [],
+     "unlisted": []
+    },
+    "reasons": [
+     "branch_moved"
+    ]
+   }
+  }
+ ]
+}
